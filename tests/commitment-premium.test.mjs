@@ -83,3 +83,15 @@ test('recovery does not recolor a real breach as a win; corrections recalculate 
   d.breaches[0].correctedAt='2026-11-20T20:00:00Z';
   assert.equal(context.commandJourneyModel(life,'2026-11-20')[0].state,'won');
 });
+test('the next step resumes from saved practice on the selected date', () => {
+  const {context,life} = setup('2026-11-19');
+  const practice = C.items.find(item => item.type === 'practice');
+  const resume = () => context.renderContainmentCovenant().match(/<section class="command-paper command-resume"[\s\S]*?<\/section>/)[0];
+  assert.ok(resume().includes('data-commitment-item="' + practice.id + '"'));
+  C.apply(life, {type:'item.set',itemId:practice.id,value:'kept'}, '2026-11-19', '2026-11-20T18:00:00Z', 'practice-fixture');
+  const persisted = JSON.parse(JSON.stringify(life));
+  assert.equal(C.day(persisted,'2026-11-19').items[practice.id], 'kept');
+  assert.equal(C.day(persisted,'2026-11-20').items[practice.id], undefined);
+  context.commitmentLife = () => persisted;
+  assert.match(resume(), /Practice recorded/);
+});

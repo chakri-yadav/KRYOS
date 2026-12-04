@@ -122,3 +122,11 @@
 
 @media(max-width:600px){#journal-view .command-paper,#journal-view .command-battle{padding:18px}#journal-view .command-premium-purpose{padding:22px}#journal-view .command-premium-purpose>p:not(.section-kicker){font-size:22px}#journal-view .command-premium-title h1{font-size:26px}#journal-view .command-form-pair{grid-template-columns:1fr}#journal-view .commitment-calendar{grid-template-columns:repeat(6,minmax(0,1fr))}#journal-view .command-quantity,#journal-view .command-task-meta,#journal-view .command-task-options{margin-left:0}#journal-view .command-task progress{margin-left:0;width:100%}#journal-view .command-premium-outline article{align-items:flex-start;flex-direction:column;gap:0}#journal-view .command-outline-state{padding-left:34px}}
 @media(max-width:420px){#journal-view .commitment-calendar{grid-template-columns:repeat(4,minmax(0,1fr))}}
+
+.command-resume { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:1rem; margin-block:.75rem; }
+.command-resume h2 { margin:0 0 .55rem; }
+.command-resume a { color:inherit; text-underline-offset:.2em; }
+.command-triangle { margin:0; text-align:center; font-size:.8rem; }
+.command-triangle svg { display:block; width:8rem; margin:0 auto .25rem; color:var(--accent,#a17039); }
+.command-triangle path { fill:none; stroke:currentColor; stroke-width:2; }
+.command-triangle circle { fill:currentColor; }

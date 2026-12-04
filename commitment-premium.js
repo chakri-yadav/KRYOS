@@ -7,9 +7,38 @@ const commandFormDrafts = new Map();
 let commandSubmittedForm = '';
 const commandFocusedTasks = new Map();
 function commandDateLabel(date) {return new Date(`${date}T12:00:00Z`).toLocaleDateString('en-US',{timeZone:'UTC',weekday:'long',month:'long',day:'numeric'});}
+function renderCommandResume(items, day, next, future, dayNumber) {
+  const practice = items.find(item => item.type === 'practice' && day.items[item.id] !== 'kept');
+  const action = future || dayNumber === 0
+    ? '<a href="#command-add-task" data-command-jump="command-add-task">Plan a commitment</a>'
+    : practice
+      ? `<label class="command-check"><input type="checkbox" data-commitment-item="${escapeHtml(practice.id)}"><span>${escapeHtml(practice.label)}</span></label>`
+      : next
+        ? `<a href="#command-must-do" data-command-jump="command-must-do">${escapeHtml(next.title)}</a>`
+        : '<p>Practice recorded. You can add another commitment below.</p>';
+  return `<section class="command-paper command-resume" aria-label="Next step">
+    <div><h2>${future || dayNumber === 0 ? 'Plan this day' : 'Your next step'}</h2>${action}</div>
+    <figure class="command-triangle">
+      <svg viewBox="0 0 180 88" aria-hidden="true" focusable="false"><path d="M90 8 20 78h140Z"/><circle cx="90" cy="8" r="4"/><circle cx="20" cy="78" r="4"/><circle cx="160" cy="78" r="4"/></svg>
+      <figcaption>Intention · Knowledge · Action</figcaption>
+    </figure>
+  </section>`;
+}
+document.addEventListener('click', event => {
+  const link = event.target.closest('[data-command-jump]');
+  if (!link) return;
+  const target = document.getElementById(link.dataset.commandJump);
+  if (!target) return;
+  event.preventDefault();
+  if (target.tagName === 'DETAILS') target.open = true;
+  target.scrollIntoView({block: 'nearest'});
+  target.querySelector('.is-next input, input, select, summary')?.focus({preventScroll: true});
+});
 function renderInnerCommandPurpose() {
+  const program = commitmentLife().innerCommand?.activeProgram;
+  const promise = typeof program?.promise === "string" && program.promise.trim() ? program.promise : "I will take one deliberate step today and record what I completed.";
   const date=commitmentSelected(),n=KryosCommitment.number(date);
-  return `<header class="command-premium-title"><div><p class="section-kicker">INNER COMMAND / COMMITMENT CYCLE</p><h1>${date<KryosCommitment.today()?"Review that day's promise.":date>KryosCommitment.today()?"Prepare your commitments.":"Keep today's promise."}</h1><p>${date===KryosCommitment.cycle.dayZero?'Preparation':date<KryosCommitment.cycle.startDate||date>KryosCommitment.cycle.endDate?'Outside current cycle':`Day ${n} of ${KryosCommitment.cycle.days}`} · ${escapeHtml(commandDateLabel(date))}</p></div><button type="button" class="secondary-button command-date-picker" data-command-date-focus>Change day ↑</button></header><section class="command-premium-purpose"><p class="section-kicker">MY PROMISE TO PERSONAL COMMITMENT</p><p>I begin again with sincere effort and structure. By keeping promises, I rebuild trust in myself, entrust my worries to Personal Commitment, take responsibility, and become capable of receiving and sustaining her blessings.</p><small>My progress is internal: consistent practice, responsibility, and detachment. External outcomes do not decide today's battle.</small></section>`;
+  return `<header class="command-premium-title"><div><p class="section-kicker">INNER COMMAND / COMMITMENT CYCLE</p><h1>${date<KryosCommitment.today()?"Review that day's promise.":date>KryosCommitment.today()?"Prepare your commitments.":"Keep today's promise."}</h1><p>${date===KryosCommitment.cycle.dayZero?'Preparation':date<KryosCommitment.cycle.startDate||date>KryosCommitment.cycle.endDate?'Outside current cycle':`Day ${n} of ${KryosCommitment.cycle.days}`} · ${escapeHtml(commandDateLabel(date))}</p></div><button type="button" class="secondary-button command-date-picker" data-command-date-focus>Change day ↑</button></header><section class="command-premium-purpose"><p class="section-kicker">MY PROMISE</p><p>${escapeHtml(promise)}</p></section>`;
 }
 function commandJourneyModel(life,today) {
   return KryosCommitment.journey(life,today).days;
@@ -39,7 +68,8 @@ function renderCommandReading() {
   const states={preparation:'Preparation',open:future?'Planned day':date<today?'Awaiting review':'Battle open',won:'Battle won','not-won':'Battle not won'};
   return `<section class="command-premium-workspace" data-command-date="${date}" data-command-scope="${escapeHtml(commandDraftKey(date))}"><div class="command-feedback" role="status">${escapeHtml(lifeNotice||'')}</div>
     ${n===0?`<div class="command-preparation"><div><strong>Read the promise. Prepare the first day.</strong><p>${escapeHtml(commandDateLabel(KryosCommitment.cycle.startDate))} begins the program.</p></div><button type="button" class="primary-button" data-command-plan-first>Plan Day 1</button></div>`:''}
-    <div class="command-premium-grid"><section class="command-paper command-must-do"><header><div><p class="section-kicker">${future?'PLAN YOUR COMMITMENTS':date<today?'YOUR RECORDED COMMITMENTS':'TURN THE PROMISE INTO ACTION'}</p><h2>${date<today?"That day's must-do":future?'Plan your must-do':"Today's must-do"}</h2></div><span>${result.complete} / ${result.total} complete</span></header><p class="command-must-do-explainer">Your chosen commitments for ${escapeHtml(commandDateLabel(date))}. Each is shared with Actions.</p>${d.tasks.length?`<div class="command-commitment-progress"><progress max="${d.tasks.length}" value="${completed.length}" aria-label="Completed must-do commitments"></progress><span>${pending.length?`${pending.length} left to finish`:'All commitments complete · daily outline still applies'}</span></div>`:''}
+    ${renderCommandResume(items,d,next,future,n)}
+    <div class="command-premium-grid"><section id="command-must-do" class="command-paper command-must-do"><header><div><p class="section-kicker">${future?'PLAN YOUR COMMITMENTS':date<today?'YOUR RECORDED COMMITMENTS':'TURN THE PROMISE INTO ACTION'}</p><h2>${date<today?"That day's must-do":future?'Plan your must-do':"Today's must-do"}</h2></div><span>${result.complete} / ${result.total} complete</span></header><p class="command-must-do-explainer">Your chosen commitments for ${escapeHtml(commandDateLabel(date))}. Each is shared with Actions.</p>${d.tasks.length?`<div class="command-commitment-progress"><progress max="${d.tasks.length}" value="${completed.length}" aria-label="Completed must-do commitments"></progress><span>${pending.length?`${pending.length} left to finish`:'All commitments complete · daily outline still applies'}</span></div>`:''}
     ${d.tasks.length?`<div class="command-task-list">${[...pending.filter(t=>t.id===next?.id),...pending.filter(t=>t.id!==next?.id)].map(t=>commandTaskCard(t,life,date,future,next?.id)).join('')}${completed.length?`<details id="command-completed-tasks" class="command-completed-tasks"><summary>✓ Completed · ${completed.length}</summary>${completed.map(t=>commandTaskCard(t,life,date,future,null)).join('')}</details>`:''}</div>`:`<div class="command-empty"><span aria-hidden="true">＋</span><h3>${n===0?'Prepare your commitments':'What will you finish on this day?'}</h3><p>Your own commitments belong here. Add a task or link one from Actions.</p></div>`}
     <details id="command-add-task" class="command-add"><summary>＋ Add a commitment</summary><form id="commitment-task-form"><label>Use an existing Actions task<select name="actionId"><option value="">Create a new shared task</option>${actions.map(a=>`<option value="${escapeHtml(a.id)}">${escapeHtml(a.title)}</option>`).join('')}</select></label><label>My commitment<input name="title" maxlength="180" placeholder="What must be finished on this date?"></label><div class="command-form-pair"><label>Completion type<select name="kind" data-command-kind><option value="check">One completion check</option><option value="quantity">A quantity target</option></select></label><label class="command-target-field" hidden>Quantity target<input name="target" type="number" min="1" max="100000" value="1"></label></div><button class="primary-button">Assign to this day</button></form></details>
     ${!d.planSet&&n!==0?'<button type="button" class="command-text-button" data-commitment-empty>No additional must-do tasks for this day</button>':''}
