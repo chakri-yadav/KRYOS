@@ -69,8 +69,8 @@ test('journey separates unknown past days, current day and future without mutati
   assert.equal(days[47].date,'2027-01-05');
   assert.equal(JSON.stringify(life),before);
   const html=context.renderCommandJourney(life,'2026-11-19','2026-11-20');
-  assert.match(html,/0<small> \/ 48 days won/);
-  assert.match(html,/1 days elapsed · 47 remaining including today/);
+  assert.match(html,/0 won · 0 not won/);
+  assert.match(html,/1 \/ 48<\/strong><span>Operating days elapsed/);
 });
 test('recovery does not recolor a real breach as a win; corrections recalculate map',()=>{
   const {context,life}=setup('2026-11-19');
@@ -124,4 +124,23 @@ test('linked evidence, distinct returns and corrected reviews stay date-scoped',
   assert.equal(C.evaluate(life,date).status,'open');
   assert.equal(day.reviewedAt,null);
   assert.equal(C.day(life,'2026-11-20').returns,undefined);
+});
+
+test('configured journey retains all tiles in history and filters to the checkpoint', () => {
+  const {context,life,handlers} = setup('2026-08-09');
+  life.innerCommand.activeProgram={startDate:'2026-08-10',days:108,commitmentDays:48,
+    phases:[{name:'Start',first:1,last:21},{name:'Build',first:22,last:42},{name:'Apply',first:43,last:63},{name:'Refine',first:64,last:84},{name:'Finish',first:85,last:108}]};
+  C.ensure(life);
+  const initial=context.renderContainmentCovenant();
+  assert.equal((initial.match(/data-journey-number=/g)||[]).length,108);
+  assert.match(initial,/Day 48[^"]*Commitment checkpoint/);
+  assert.match(initial,/Day 108[^"]*Final day/);
+  assert.match(initial,/Apply · Days 43–63/);
+  const tile={hidden:false,dataset:{journeyNumber:'49'}};
+  const selected={dataset:{journeyRange:'checkpoint'},setAttribute(){},closest:()=>({querySelectorAll:selector=>selector==='[data-journey-range]'?[selected]:[tile]})};
+  handlers.filter(h=>h.type==='click').forEach(h=>h.handler({target:{closest:selector=>selector==='[data-journey-range]'?selected:null}}));
+  assert.equal(tile.hidden,true);
+  const filtered=context.renderContainmentCovenant();
+  assert.equal((filtered.match(/data-journey-number="\d+" hidden/g)||[]).length,60);
+  assert.match(context.renderCommandGuide(), /Phase review prompts/);
 });

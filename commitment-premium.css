@@ -130,3 +130,19 @@
 .command-triangle svg { display:block; width:8rem; margin:0 auto .25rem; color:var(--accent,#a17039); }
 .command-triangle path { fill:none; stroke:currentColor; stroke-width:2; }
 .command-triangle circle { fill:currentColor; }
+
+#journal-view .command-journey-map [hidden]{display:none!important}
+.command-journey-filters{display:flex;gap:.5rem;flex-wrap:wrap}
+.command-journey-filters [aria-pressed="true"]{outline:2px solid var(--command-accent,currentColor);outline-offset:2px}
+.command-program-report,.command-guide-notes{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,13rem),1fr));gap:.65rem;margin-block:1rem}
+.command-program-report>div,.command-guide-notes>article{border:1px solid var(--command-line);padding:.85rem;border-radius:.75rem}
+.command-program-report span{display:block;margin-top:.25rem;color:var(--command-muted)}
+.command-guide summary{cursor:pointer;font-weight:700}
+.command-guide-triangle{margin:1.25rem auto;text-align:center;max-width:26rem}
+.command-guide-triangle svg{display:block;width:100%;height:auto;color:var(--command-muted)}
+.command-guide-triangle path{stroke:currentColor;fill:none;stroke-width:2}
+.command-guide-triangle :is(circle,text){fill:currentColor}
+.command-guide-triangle text{font:600 13px system-ui;text-anchor:middle}
+.command-guide-path{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,12rem),1fr));padding:0;gap:.65rem}
+.command-guide-path li{list-style:none;display:flex;gap:.65rem;border:1px solid var(--command-line);padding:.75rem;border-radius:.7rem}
+.command-guide :is(h4,p){margin:.35rem 0}

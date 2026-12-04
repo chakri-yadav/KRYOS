@@ -40,15 +40,78 @@ function renderInnerCommandPurpose() {
   const date=commitmentSelected(),n=KryosCommitment.number(date);
   return `<header class="command-premium-title"><div><p class="section-kicker">INNER COMMAND / COMMITMENT CYCLE</p><h1>${date<KryosCommitment.today()?"Review that day's promise.":date>KryosCommitment.today()?"Prepare your commitments.":"Keep today's promise."}</h1><p>${date===KryosCommitment.cycle.dayZero?'Preparation':date<KryosCommitment.cycle.startDate||date>KryosCommitment.cycle.endDate?'Outside current cycle':`Day ${n} of ${KryosCommitment.cycle.days}`} · ${escapeHtml(commandDateLabel(date))}</p></div><button type="button" class="secondary-button command-date-picker" data-command-date-focus>Change day ↑</button></header><section class="command-premium-purpose"><p class="section-kicker">MY PROMISE</p><p>${escapeHtml(promise)}</p></section>`;
 }
-function commandJourneyModel(life,today) {
-  return KryosCommitment.journey(life,today).days;
+function commandJourneyModel(life, today) { return KryosCommitment.journey(life, today).days; }
+let commandJourneyScope = 'full';
+function renderCommandJourney(life, selected, today) {
+  const engine = KryosCommitment;
+  const checkpoint = engine.cycle.commitmentDays || engine.cycle.days;
+  const phases = engine.cycle.phases?.length ? engine.cycle.phases : [{first:1,last:engine.cycle.days}];
+  const days = commandJourneyModel(life, today).map(day => ({
+    ...day,
+    displayState: KryosDailyPresentation.journeyState(day,
+      typeof KryosDayReview !== 'undefined' && day.date < today && day.number <= checkpoint
+        ? KryosDayReview.model(life,day.date) : null)
+  }));
+  const labels = {won:'Won','not-won':'Not won','awaiting-review':'Awaiting review','in-progress':'In progress',upcoming:'Upcoming',unrecorded:'Not recorded',revised:'Edited · review again',recorded:'Practice recorded'};
+  const symbols = {won:'✓','not-won':'×','awaiting-review':'?','in-progress':'●',upcoming:'—',unrecorded:'○',revised:'↻',recorded:'✓'};
+  const closed = days.filter(day => day.date < today);
+  const firstWindow = closed.filter(day => day.number <= checkpoint);
+  const wins = firstWindow.filter(day => day.displayState === 'won').length;
+  const losses = firstWindow.filter(day => day.displayState === 'not-won').length;
+  const recorded = closed.filter(day => life.s\u0061dhana?.days?.[day.date]?.revision > 0).length;
+  const report = `<section class="command-program-report" aria-label="Checkpoint report">
+    <div><strong>${closed.length} / ${days.length}</strong><span>Operating days elapsed</span></div>
+    <div><strong>${wins} won · ${losses} not won</strong><span>${firstWindow.length-wins-losses} without a confirmed result</span></div>
+    <div><strong>${recorded}</strong><span>Past days with recorded evidence</span></div>
+  </section>`;
+  const firstOnly = commandJourneyScope === 'checkpoint';
+  return `<section class="command-paper command-journey-map" aria-label="Program journey">
+    <header><div><h2>Journey</h2><p>${commandDateLabel(engine.cycle.startDate)} – ${commandDateLabel(engine.cycle.endDate)}</p></div>
+    ${checkpoint < days.length ? `<div class="command-journey-filters" aria-label="Journey range"><button type="button" class="secondary-button" data-journey-range="full" aria-pressed="${!firstOnly}">All ${days.length} days</button><button type="button" class="secondary-button" data-journey-range="checkpoint" aria-pressed="${firstOnly}">First ${checkpoint} days</button></div>` : ''}</header>
+    ${report}
+    ${phases.map(phase => `<section data-journey-phase="${phase.first}" ${firstOnly&&phase.first>checkpoint?'hidden':''}><h3>${escapeHtml(phase.name||'Program')} · Days ${phase.first}–${phase.last}</h3>
+      <div class="commitment-calendar">${days.filter(day => day.number>=phase.first && day.number<=phase.last).map(day => {
+        const milestone = day.number===checkpoint ? 'Commitment checkpoint' : day.number===days.length ? 'Final day' : day.number===phase.last ? 'Phase review' : '';
+        const label = `Day ${day.number}, ${commandDateLabel(day.date)}, ${labels[day.displayState]||'Not recorded'}${milestone?', '+milestone:''}`;
+        return `<button type="button" class="${day.state} display-${day.displayState} ${selected===day.date?'is-selected':''}" data-commitment-day="${day.date}" data-journey-number="${day.number}" ${firstOnly&&day.number>checkpoint?'hidden':''} aria-current="${day.date===today?'date':'false'}" aria-pressed="${selected===day.date}" aria-label="${escapeHtml(label)}" title="${escapeHtml(label)}"><span>${day.number}${milestone?' ★':''}</span><small class="command-journey-date" aria-hidden="true">${day.date.slice(5).replace('-','/')}</small><small aria-hidden="true">${symbols[day.displayState]||'○'}${day.recovered?' ↗':''}</small></button>`;
+      }).join('')}</div></section>`).join('')}
+    <div class="command-legend"><span>★ Milestone</span><span>✓ Won or practice recorded</span><span>× Not won</span><span>○ Not recorded</span><span>? Awaiting review</span><span>↻ Edited</span><span>● In progress</span><span>— Upcoming</span><span>↗ Return recorded</span></div>
+  </section>`;
 }
-function renderCommandJourney(life,selected,today) {
-  const days=commandJourneyModel(life,today).map(d=>({...d,displayState:KryosDailyPresentation.journeyState(d,typeof KryosDayReview!=='undefined'&&d.date<today?KryosDayReview.model(life,d.date):null)})),count=state=>days.filter(d=>d.state===state).length;
-  const elapsed=days.filter(d=>d.date<today).length,won=count('won');
-  const labels={'won':'Won','not-won':'Not won','awaiting-review':'Awaiting review','in-progress':'In progress','upcoming':'Upcoming','unrecorded':'Not recorded','revised':'Edited · review again','recorded':'Practice recorded'};
-  const symbols={'won':'✓','not-won':'×','awaiting-review':'?','in-progress':'●','upcoming':'—','unrecorded':'○','revised':'↻','recorded':'✓'};
-  return `<section class="command-paper command-journey-map" aria-label="Commitment program progress"><header><div><p class="section-kicker">MY COMMITMENT JOURNEY</p><h2>One promise at a time.</h2></div><span>${[KryosCommitment.cycle.startDate,KryosCommitment.cycle.endDate].map(d=>new Date(d+'T12:00:00Z').toLocaleDateString('en-US',{timeZone:'UTC',month:'long',day:'numeric',year:'numeric'})).join(' – ')}</span></header><div class="command-journey-summary"><strong>${won}<small> / ${KryosCommitment.cycle.commitmentDays||KryosCommitment.cycle.days} days won</small></strong><span>${count('not-won')} not won · ${days.filter(d=>d.displayState==='unrecorded').length} not recorded · ${days.filter(d=>d.displayState==='awaiting-review'||d.displayState==='revised').length} to review</span><span>${elapsed} days elapsed · ${KryosCommitment.cycle.days-elapsed} remaining${count('in-progress')?' including today':''}</span></div><div class="command-journey-track" role="progressbar" aria-label="Days won, not time elapsed" aria-valuemin="0" aria-valuemax="${KryosCommitment.cycle.commitmentDays||KryosCommitment.cycle.days}" aria-valuenow="${won}"><span style="width:${won/(KryosCommitment.cycle.commitmentDays||KryosCommitment.cycle.days)*100}%"></span></div>${(KryosCommitment.cycle.phases?.length ? KryosCommitment.cycle.phases : [{first:1,last:KryosCommitment.cycle.days}]).map(phase=>`<h3>${escapeHtml(phase.name||"Days")}</h3><div class="commitment-calendar">${days.filter(d=>d.number>=phase.first&&d.number<=phase.last).map(d=>`<button type="button" class="${d.state} display-${d.displayState} ${selected===d.date?'is-selected':''}" data-commitment-day="${d.date}" aria-current="${d.date===today?'date':'false'}" title="${commandDateLabel(d.date)} · ${labels[d.displayState]}" aria-pressed="${selected===d.date}" aria-label="Day ${d.number}, ${commandDateLabel(d.date)}, ${labels[d.displayState]}${d.recovered?', return to action recorded':''}"><span>${d.number}${d.number===KryosCommitment.cycle.commitmentDays?" ★":""}</span><small class="command-journey-date" aria-hidden="true">${d.date.slice(5).replace('-','/')}</small><small aria-hidden="true">${symbols[d.displayState]}${d.recovered?' ↗':''}</small></button>`).join('')}</div>`).join('')}<div class="command-legend"><span>✓ Won</span><span>× Not won</span><span>○ Not recorded</span><span>? Awaiting review</span><span>↻ Edited · review again</span><span>● In progress</span><span>— Upcoming</span><span>↗ Return recorded</span></div></section>`;
+document.addEventListener('click', event => {
+  const filter = event.target.closest('[data-journey-range]');
+  if (!filter) return;
+  commandJourneyScope = filter.dataset.journeyRange;
+  const firstOnly = commandJourneyScope === 'checkpoint';
+  const limit = KryosCommitment.cycle.commitmentDays || KryosCommitment.cycle.days;
+  const journey = filter.closest('.command-journey-map');
+  journey.querySelectorAll('[data-journey-range]').forEach(button =>
+    button.setAttribute('aria-pressed', String(button === filter)));
+  journey.querySelectorAll('[data-journey-phase], [data-journey-number]').forEach(element => {
+    element.hidden = firstOnly && Number(element.dataset.journeyPhase || element.dataset.journeyNumber) > limit;
+  });
+});
+function renderCommandGuide() {
+  const guide = commitmentLife().innerCommand?.activeProgram?.guide;
+  const labels = ["Intention", "Knowledge", "Action", "Practice"].map((label,index) =>
+    escapeHtml(typeof guide?.triangle?.[index] === "string" ? guide.triangle[index] : label));
+  const path = [["▤","Learn","Acquire meaningful knowledge."],["◇","Organize","Put what you learned into a form you can use."],["↗","Build","Apply it to the task you chose."],["↻","Refine","Repeat, test, and improve."],["✦","Deliver","Share something useful with others."],["☉","Own the result","Take responsibility and decide what to improve."]];
+  const notes = [["Mental strength","Where did you spend less time in repetitive thinking?"],["Emotional strength","When did you handle uncertainty without seeking reassurance?"],["Discipline","Which commitments did you complete on time?"],["Physical strength","Where did you see better fitness or more controlled responses?"],["Professional strength","What did you build, submit, or finish?"],["Relationship maturity","When did you communicate with more attention, warmth, or respect?"]];
+  return `<details class="command-paper command-guide" id="command-guide">
+    <summary>Guide and reflection prompts</summary>
+    <figure class="command-guide-triangle">
+      <svg viewBox="0 0 320 194" role="img" aria-label="Intention, knowledge and action">
+        <path d="M160 35 55 156h210Z"/><circle cx="160" cy="35" r="5"/><circle cx="55" cy="156" r="5"/><circle cx="265" cy="156" r="5"/>
+        <text x="160" y="18">${labels[0]}</text><text x="62" y="183">${labels[1]}</text><text x="258" y="183">${labels[2]}</text><text x="160" y="120">${labels[3]}</text>
+      </svg>
+      <figcaption>Choose an intention, learn what you need, then take one action.</figcaption>
+    </figure>
+    <h3>From learning to delivery</h3>
+    <ol class="command-guide-path">${path.map(([icon,title,detail],index)=>`<li><span aria-hidden="true">${icon}</span><div><strong>${typeof guide?.path?.[index] === "string" ? escapeHtml(guide.path[index]) + " · " : ""}${title}</strong><p>${detail}</p></div></li>`).join('')}</ol>
+    <h3>Phase review prompts</h3>
+    <div class="command-guide-notes">${notes.map(([title,detail])=>`<article><h4>${title}</h4><p>${detail}</p></article>`).join('')}</div>
+    <p>On the final day, review what changed and choose what to carry forward.</p>
+  </details>`;
 }
 function commandTaskCard(task,life,date,future,nextId) {
   const done=KryosCommitment.taskComplete(task,life,date),value=task.progress?.value||0;
@@ -79,7 +142,7 @@ function renderCommandRelatedActivity(life, date, today) {
 function renderCommandReading() {
   commitmentLife();
   const selected=commitmentSelected();if(selected<KryosCommitment.cycle.dayZero||selected>KryosCommitment.cycle.endDate){
-    return '<section class="command-paper"><h2>No battle in this cycle for the selected day</h2><p>Choose a day within the program to review its battle. Other dated records remain available.</p></section>' + renderCommandJourney(commitmentLife(), selected, KryosCommitment.today());
+    return '<section class="command-paper"><h2>No battle in this cycle for the selected day</h2><p>Choose a day within the program to review its battle. Other dated records remain available.</p></section>' + renderCommandGuide() + renderCommandJourney(commitmentLife(), selected, KryosCommitment.today());
   };
   const life=commitmentLife(),date=commitmentSelected(),today=KryosCommitment.today(),d=KryosCommitment.day(life,date),result=KryosCommitment.evaluate(life,date),n=KryosCommitment.number(date),future=date>today;
   const items=KryosCommitment.items.filter(i=>i.type!=='guidance'),confirmed=items.filter(i=>!!d.items[i.id]).length,next=d.tasks.find(t=>t.id===commandFocusedTasks.get(date)&&!KryosCommitment.taskComplete(t,life,date))||d.tasks.find(t=>!KryosCommitment.taskComplete(t,life,date));
@@ -102,6 +165,7 @@ function renderCommandReading() {
     ${incidents.map(b=>`<article class="command-incident"><strong>${b.boundaries.map(id=>escapeHtml(KryosCommitment.items.find(i=>i.id===id)?.label||id)).join(' · ')}</strong>${b.note?`<p>${escapeHtml(b.note)}</p>`:''}<small>${b.recovered?'Return recorded':'Return not yet recorded'}</small><div>${!b.recovered?`<button type="button" data-commitment-recover="${escapeHtml(b.id)}">I returned to action</button>`:''}<button type="button" data-commitment-breach-correct="${escapeHtml(b.id)}">Correct mistaken incident</button></div></article>`).join('')}</section></div>
     <section class="command-battle ${result.status}" aria-label="Daily battle"><div><p class="section-kicker">TODAY'S BATTLE</p><h2 role="status">${result.status==='practice'?'Practice day':states[result.status]}</h2><p>${n===0?'Preparation has no win/loss score.':`${result.complete}/${result.total} must-do tasks complete · ${confirmed}/${items.length} daily items confirmed${incidents.length?` · ${incidents.length} incident${incidents.length===1?'':'s'} recorded`:''}`}</p>${d.reviewedAt&&result.reasons.length?`<p class="command-battle-reasons">${result.reasons.map(escapeHtml).join(' · ')}</p>`:''}<small id="commitment-sync" role="status">${escapeHtml(typeof actionSyncLabel==='function'?actionSyncLabel():'Saved on this device')}</small></div><div class="command-review-action"><button type="button" class="primary-button" data-commitment-review ${future||n===0||!KryosCommitment.isCommitmentDay(date)||date>=today?'disabled':''}>${d.reviewedAt?'Review updated evidence':'Review this day'}</button><small>${n===0?`Your first battle is ${escapeHtml(commandDateLabel(KryosCommitment.cycle.startDate))}.`:date>=today?'Review after the day ends.':'Report when free; record when it happened.'}</small></div></section>
 
+    ${renderCommandGuide()}
     ${renderCommandRelatedActivity(life,date,today)}
     ${renderCommandJourney(life,date,today)}
     <details id="command-history" class="command-history"><summary>Previous Commitment history and corrections</summary>${(life.s\u0061dhana.previousCycles||[]).map(c=>`<p>${escapeHtml(c.covenant.startDate)} – ${escapeHtml(c.covenant.endDate)} · ${c.records.length} preserved records</p>`).join('')}<p>${life.s\u0061dhana.history.length} changes recorded for this cycle.</p></details></section>`;
