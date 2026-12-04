@@ -63,3 +63,12 @@ test('statement evidence deduplicates fingerprints and calculates pressure truth
   assert.equal(summary.latest.cycleClose, '2026-02-28');
   assert.ok(summary.payoffMonthsAtMinimum > 0);
 });
+
+test('dated purchases increase only the assigned card share and affect interest weights', () => {
+  const purchase={date:'2026-06-02',type:'card-purchase',owner:'own',amountCents:600};
+  const state=position(opening,[purchase]);
+  assert.equal(state.friendCardCents,70000);
+  assert.equal(state.ownCardCents,30600);
+  assert.equal(state.directCents,10000);
+  assert.equal(cycleWeights(opening,[purchase],'2026-06-01','2026-06-02').ownDailyCents,60600);
+});

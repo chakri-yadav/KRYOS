@@ -26,6 +26,9 @@
         state.ownCardCents += event.ownCents;
         state.unresolvedCents += event.unresolvedCents;
         state.postedInterestCents += amount;
+      } else if (event.type === 'card-purchase') {
+        if (owner !== 'own' && owner !== 'friend') continue;
+        state[owner === 'friend' ? 'friendCardCents' : 'ownCardCents'] += amount;
       } else if (event.type === 'fee') {
         const key = owner === 'friend' ? 'friendCardCents' : owner === 'own' ? 'ownCardCents' : 'unresolvedCents';
         state[key] += amount;
