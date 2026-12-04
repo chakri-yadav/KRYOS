@@ -18,10 +18,7 @@ function renderCommandResume(items, day, next, future, dayNumber) {
         : '<p>Practice recorded. You can add another commitment below.</p>';
   return `<section class="command-paper command-resume" aria-label="Next step">
     <div><h2>${future || dayNumber === 0 ? 'Plan this day' : 'Your next step'}</h2>${action}</div>
-    <figure class="command-triangle">
-      <svg viewBox="0 0 180 88" aria-hidden="true" focusable="false"><path d="M90 8 20 78h140Z"/><circle cx="90" cy="8" r="4"/><circle cx="20" cy="78" r="4"/><circle cx="160" cy="78" r="4"/></svg>
-      <figcaption>Intention · Knowledge · Action</figcaption>
-    </figure>
+    <a href="#command-guide" data-command-jump="command-guide">Open the Guide</a>
   </section>`;
 }
 document.addEventListener('click', event => {
@@ -32,7 +29,7 @@ document.addEventListener('click', event => {
   event.preventDefault();
   if (target.tagName === 'DETAILS') target.open = true;
   target.scrollIntoView({block: 'nearest'});
-  target.querySelector('.is-next input, input, select, summary')?.focus({preventScroll: true});
+  target.querySelector('.is-next input, input, select, summary, [tabindex="-1"]')?.focus({preventScroll: true});
 });
 function renderInnerCommandPurpose() {
   const program = commitmentLife().innerCommand?.activeProgram;
@@ -95,23 +92,33 @@ function renderCommandGuide() {
   const guide = commitmentLife().innerCommand?.activeProgram?.guide;
   const labels = ["Intention", "Knowledge", "Action", "Practice"].map((label,index) =>
     escapeHtml(typeof guide?.triangle?.[index] === "string" ? guide.triangle[index] : label));
-  const path = [["▤","Learn","Acquire meaningful knowledge."],["◇","Organize","Put what you learned into a form you can use."],["↗","Build","Apply it to the task you chose."],["↻","Refine","Repeat, test, and improve."],["✦","Deliver","Share something useful with others."],["☉","Own the result","Take responsibility and decide what to improve."]];
+  const path = [["▤","Learn","Acquire meaningful knowledge."],["◇","Organize","Organize and apply that knowledge."],["↗","Build","Build and execute."],["↻","Refine","Repeat, test and refine."],["✦","Deliver","Deliver something valuable to others."],["☉","Own the result","Accept responsibility for the result."]];
   const notes = [["Mental strength","Where did you spend less time in repetitive thinking?"],["Emotional strength","When did you handle uncertainty without seeking reassurance?"],["Discipline","Which commitments did you complete on time?"],["Physical strength","Where did you see better fitness or more controlled responses?"],["Professional strength","What did you build, submit, or finish?"],["Relationship maturity","When did you communicate with more attention, warmth, or respect?"]];
-  return `<details class="command-paper command-guide" id="command-guide">
-    <summary>Guide and reflection prompts</summary>
-    <figure class="command-guide-triangle">
-      <svg viewBox="0 0 320 194" role="img" aria-label="Intention, knowledge and action">
-        <path d="M160 35 55 156h210Z"/><circle cx="160" cy="35" r="5"/><circle cx="55" cy="156" r="5"/><circle cx="265" cy="156" r="5"/>
-        <text x="160" y="18">${labels[0]}</text><text x="62" y="183">${labels[1]}</text><text x="258" y="183">${labels[2]}</text><text x="160" y="120">${labels[3]}</text>
-      </svg>
-      <figcaption>Choose an intention, learn what you need, then take one action.</figcaption>
+  return `<section id="command-guide" class="command-guide command-visual-guide" aria-label="Practice Guide">
+    <figure class="command-visual-panel command-visual-triangle" tabindex="-1">
+      <h2>Intention, knowledge, and action</h2>
+      <div class="command-triangle-stage">
+        <svg viewBox="0 0 600 380" preserveAspectRatio="none" aria-hidden="true">
+          <path class="command-triangle-fill" d="M300 15 72 341h456Z"/>
+          <path class="command-triangle-outline" d="M300 15 72 341h456Z"/>
+          <g class="command-triangle-halos"><circle cx="300" cy="15" r="14"/><circle cx="72" cy="341" r="14"/><circle cx="528" cy="341" r="14"/></g>
+          <g class="command-triangle-nodes"><circle cx="300" cy="15" r="8"/><circle cx="72" cy="341" r="8"/><circle cx="528" cy="341" r="8"/></g>
+        </svg>
+        <div class="command-triangle-label command-triangle-top"><strong>${labels[0]}</strong><span>Right intention</span></div>
+        <div class="command-triangle-medallion"><strong>${labels[3]}</strong><span>${guide?.triangle?.[3] ? 'Integrated ' + escapeHtml(guide?.triangle?.[0]?.split(' ').at(-1) || 'practice') : "Integrated practice"}</span></div>
+        <div class="command-triangle-label command-triangle-left"><strong>${labels[1]}</strong><span>Right knowledge</span></div>
+        <div class="command-triangle-label command-triangle-right"><strong>${labels[2]}</strong><span>Right action</span></div>
+      </div>
     </figure>
-    <h3>From learning to delivery</h3>
-    <ol class="command-guide-path">${path.map(([icon,title,detail],index)=>`<li><span aria-hidden="true">${icon}</span><div><strong>${typeof guide?.path?.[index] === "string" ? escapeHtml(guide.path[index]) + " · " : ""}${title}</strong><p>${detail}</p></div></li>`).join('')}</ol>
-    <h3>Phase review prompts</h3>
-    <div class="command-guide-notes">${notes.map(([title,detail])=>`<article><h4>${title}</h4><p>${detail}</p></article>`).join('')}</div>
-    <p>On the final day, review what changed and choose what to carry forward.</p>
-  </details>`;
+    <section class="command-visual-panel command-visual-sequence">
+      <h2>From learning to delivery</h2>
+      <ol>${path.map(([icon,title,detail],index)=>`<li><span class="command-sequence-icon" aria-hidden="true">${icon}</span><strong>${typeof guide?.path?.[index] === 'string' ? escapeHtml(guide.path[index]) : title}</strong><p>${detail}</p>${index<path.length-1?'<span class="command-sequence-arrow" aria-hidden="true">↓</span>':''}</li>`).join('')}</ol>
+    </section>
+    <details class="command-paper"><summary>Phase review prompts</summary>
+      <div class="command-guide-notes">${notes.map(([title,detail])=>`<article><h4>${title}</h4><p>${detail}</p></article>`).join('')}</div>
+      <p>On the final day, review what changed and choose what to carry forward.</p>
+    </details>
+  </section>`;
 }
 function commandTaskCard(task,life,date,future,nextId) {
   const done=KryosCommitment.taskComplete(task,life,date),value=task.progress?.value||0;

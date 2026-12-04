@@ -126,10 +126,6 @@
 .command-resume { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:1rem; margin-block:.75rem; }
 .command-resume h2 { margin:0 0 .55rem; }
 .command-resume a { color:inherit; text-underline-offset:.2em; }
-.command-triangle { margin:0; text-align:center; font-size:.8rem; }
-.command-triangle svg { display:block; width:8rem; margin:0 auto .25rem; color:var(--accent,#a17039); }
-.command-triangle path { fill:none; stroke:currentColor; stroke-width:2; }
-.command-triangle circle { fill:currentColor; }
 
 #journal-view .command-journey-map [hidden]{display:none!important}
 .command-journey-filters{display:flex;gap:.5rem;flex-wrap:wrap}
@@ -138,11 +134,37 @@
 .command-program-report>div,.command-guide-notes>article{border:1px solid var(--command-line);padding:.85rem;border-radius:.75rem}
 .command-program-report span{display:block;margin-top:.25rem;color:var(--command-muted)}
 .command-guide summary{cursor:pointer;font-weight:700}
-.command-guide-triangle{margin:1.25rem auto;text-align:center;max-width:26rem}
-.command-guide-triangle svg{display:block;width:100%;height:auto;color:var(--command-muted)}
-.command-guide-triangle path{stroke:currentColor;fill:none;stroke-width:2}
-.command-guide-triangle :is(circle,text){fill:currentColor}
-.command-guide-triangle text{font:600 13px system-ui;text-anchor:middle}
-.command-guide-path{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,12rem),1fr));padding:0;gap:.65rem}
-.command-guide-path li{list-style:none;display:flex;gap:.65rem;border:1px solid var(--command-line);padding:.75rem;border-radius:.7rem}
 .command-guide :is(h4,p){margin:.35rem 0}
+
+.command-visual-guide { display:grid; gap:1rem; scroll-margin-top:1.5rem; }
+.command-visual-panel {
+  margin:0; padding:clamp(1rem,4vw,2.25rem);
+  border:1px solid #556054; border-radius:1.25rem; color:#fff5e5;
+  background:radial-gradient(ellipse at 50% 47%,#2c372b 0%,#1a241d 53%,#101712 100%);
+}
+.command-visual-panel h2 { margin:0; text-align:center; color:#fff5e5; font-size:clamp(1.25rem,3vw,1.8rem); }
+.command-triangle-stage { max-width:42rem; margin:1rem auto 0; position:relative; height:clamp(19rem,66vw,32rem); }
+.command-triangle-stage svg { position:absolute; inset:18% 0 12%; width:100%; height:70%; overflow:visible; }
+.command-triangle-fill { fill:#ffb46b; fill-opacity:.065; }
+.command-triangle-outline { fill:none; stroke:#ffad62; stroke-width:3; vector-effect:non-scaling-stroke; }
+.command-triangle-halos { fill:#ffad62; opacity:.24; }
+.command-triangle-nodes { fill:#ffbb77; }
+.command-triangle-label,.command-triangle-medallion { position:absolute; text-align:center; line-height:1.22; }
+.command-triangle-label strong,.command-triangle-medallion strong { display:block; color:#fff5e5; font-size:clamp(1rem,3vw,1.45rem); }
+.command-triangle-label span,.command-triangle-medallion span { display:block; margin-top:.3rem; color:#efcdab; font-size:clamp(.8rem,2.3vw,1rem); }
+.command-triangle-top { top:0; left:50%; width:100%; transform:translateX(-50%); }
+.command-triangle-left { bottom:0; left:0; width:43%; text-align:left; }
+.command-triangle-right { bottom:0; right:0; width:43%; text-align:right; }
+.command-triangle-medallion {
+  top:57%; left:50%; transform:translate(-50%,-50%); border-radius:50%; box-sizing:border-box;
+  width:clamp(6.6rem,25vw,11rem); aspect-ratio:1; display:flex; flex-direction:column; justify-content:center;
+  padding:.45rem; border:1px solid #e5ab70; background:radial-gradient(circle at 50% 22%,#4a4d35,#252d23 75%);
+  box-shadow:0 0 0 5px #ffad621a,0 0 2rem #e5ab7029;
+}
+.command-triangle-medallion strong { font-size:clamp(1.2rem,5vw,2rem); }
+.command-visual-sequence ol { list-style:none; margin:1.5rem auto 0; padding:0; max-width:28rem; text-align:center; }
+.command-visual-sequence li { display:flex; flex-direction:column; align-items:center; }
+.command-visual-sequence li strong { color:#fff5e5; font-size:1.2rem; }
+.command-visual-sequence li p { margin:.3rem 0 0; color:#e7dcca; line-height:1.45; }
+.command-sequence-icon { display:grid; place-items:center; width:2.1rem; height:2.1rem; border:1px solid #946f48; border-radius:50%; color:#ffbc77; margin-bottom:.35rem; }
+.command-sequence-arrow { color:#ffbc77; font-size:1.25rem; padding:.4rem 0; }
