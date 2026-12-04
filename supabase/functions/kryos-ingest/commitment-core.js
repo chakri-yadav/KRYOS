@@ -1,6 +1,22 @@
 /* Shared by the browser and assistant projector. No network or UI dependencies. */
 (function (root) {
-  const cycle = { id: 'cycle-2026-11-19', ruleVersion: 2, title: '48-Day Commitment Cycle', dayZero: '2026-11-18', dayZeroTime: '07:00', startDate: '2026-11-19', endDate: '2027-01-05', days: 48, timezone: 'America/Chicago' };
+  const fallback = { id: 'cycle-2026-11-19', ruleVersion: 2, title: '48-Day Commitment Cycle', dayZero: '2026-11-18', dayZeroTime: '07:00', startDate: '2026-11-19', endDate: '2027-01-05', days: 48, timezone: 'America/Chicago' };
+  const cycle = {...fallback};
+  const shift = (date,days) => new Date(Date.parse(date+'T12:00:00Z')+days*86400000).toISOString().slice(0,10);
+  function configure(life) {
+    const config = life?.innerCommand?.activeProgram;
+    for (const key of Object.keys(cycle)) delete cycle[key];
+    Object.assign(cycle,fallback);
+    if (!config || !validDate(config.startDate) || !Number.isInteger(config.days) || config.days<1 || config.days>366 ||
+        !Number.isInteger(config.commitmentDays) || config.commitmentDays<1 || config.commitmentDays>config.days) return;
+    Object.assign(cycle,{id:'program-'+config.startDate,ruleVersion:3,title:'Commitment Program',startDate:config.startDate,
+      dayZero:shift(config.startDate,-1),endDate:shift(config.startDate,config.days-1),days:config.days,
+      commitmentDays:config.commitmentDays,commitmentEndDate:shift(config.startDate,config.commitmentDays-1),
+      phases:Array.isArray(config.phases)?config.phases:[]});
+  }
+  function isCommitmentDay(date) {
+    return date>=cycle.startDate && date<=(cycle.commitmentEndDate||cycle.endDate);
+  }
   const items = [
     ['astrology','No astrology','boundary'], ['instagram','No Instagram','boundary'],
     ['snapchat','No Snapchat','boundary'], ['astrology-videos','No astrology videos','boundary'],
@@ -17,8 +33,12 @@
   function validDate(value) { return typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(value)) && new Date(value).toISOString().slice(0,10) === value; }
   function today(now = new Date().toISOString()) { const p = Object.fromEntries(new Intl.DateTimeFormat('en-US',{timeZone:cycle.timezone,year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',hourCycle:'h23'}).formatToParts(new Date(now)).map(x=>[x.type,x.value])); const date=`${p.year}-${p.month}-${p.day}`; return Number(p.hour)<7 ? new Date(Date.parse(date+'T12:00:00Z')-86400000).toISOString().slice(0,10) : date; }
   function number(date) { return Math.round((Date.parse(date+'T12:00:00Z')-Date.parse(cycle.startDate+'T12:00:00Z'))/86400000)+1; }
-  function dates() { return Array.from({length:48},(_,i)=>new Date(Date.parse(cycle.startDate+'T12:00:00Z')+i*86400000).toISOString().slice(0,10)); }
+  function dates() { return Array.from({length:cycle.days},(_,i)=>shift(cycle.startDate,i)); }
   function ensure(life) {
+    configure(life);
+    if(cycle.ruleVersion===3 && life.s\u0061dhana?.cycle?.id!==cycle.id) {
+      life.s\u0061dhana={version:1,cycle:{...cycle},days:{},history:[],receipts:{},previousCycles:[]};
+    }
     life.actions ||= []; life.innerCommand ||= {}; life.innerCommand.containmentDays ||= [];
     if (!life.s\u0061dhana) {
       life.s\u0061dhana = { version:1, cycle:{...cycle}, days:{}, history:[], receipts:{} };
@@ -34,6 +54,7 @@
     return life.s\u0061dhana;
   }
   function day(life,date) {
+    configure(life);
     if(!validDate(date)||date<cycle.dayZero||date>cycle.endDate) throw new Error('Choose a date in this Commitment cycle.');
     const s=ensure(life); return s.days[date] ||= {date,revision:0,items:{},tasks:[],breaches:[],planSet:false,reviewedAt:null};
   }
@@ -46,6 +67,7 @@
   }
   function evaluate(life,date) {
     const d=day(life,date);
+    if(cycle.commitmentEndDate && date>cycle.commitmentEndDate) return {status:'practice',reasons:[],complete:d.tasks.filter(t=>taskComplete(t,life,date)).length,total:d.tasks.length};
     if(date===cycle.dayZero) return {status:'preparation',reasons:[],complete:0,total:0};
     const missing=items.filter(i=>i.type!=='guidance'&&!d.items[i.id]);
     const breaches=d.breaches.filter(b=>!b.correctedAt);
@@ -107,7 +129,7 @@
       b.correctedAt=now; b.correctionReason=operation.reason;
       b.boundaries.forEach(id=>{if(!d.breaches.some(other=>!other.correctedAt&&other.boundaries.includes(id))) delete d.items[id];});
     } else if(type==='day.review') {
-      if(date===cycle.dayZero) throw new Error('Day 0 is preparation, not a battle.');
+      if(!isCommitmentDay(date)) throw new Error('Day 0 is preparation, not a battle.');
       if(date>=today(now)) throw new Error('Review the battle after the day ends. Your progress is already saved.');
       if(!d.planSet||items.some(i=>i.type!=='guidance'&&!d.items[i.id])) throw new Error('Confirm the plan and each daily item before reviewing.');
       d.tasks.forEach(t=>t.missed=!taskComplete(t,life,date)); d.reviewedAt=now;
@@ -134,11 +156,11 @@
   function journey(life,asOf=today()) {
     const snapshot=structuredClone(life);ensure(snapshot);
     const days=dates().map((date,index)=>{
-      const result=evaluate(snapshot,date),record=life.s\u0061dhana?.days?.[date];
-      const state=date>asOf?'upcoming':result.status==='won'?'won':result.status==='not-won'?'not-won':date===asOf?'in-progress':'awaiting-review';
+      const record=snapshot.s\u0061dhana.days[date],result=evaluate(snapshot,date);
+      const state=date>asOf?'upcoming':result.status==='won'?'won':result.status==='not-won'?'not-won':date===asOf?'in-progress':!isCommitmentDay(date)?(record?.revision?'recorded':'unrecorded'):'awaiting-review';
       return {date,number:index+1,state,recovered:(record?.breaches||[]).some(b=>!b.correctedAt&&b.recovered)};
     });
     return {cycle:{...cycle},days,won:days.filter(d=>d.state==='won').length,elapsed:days.filter(d=>d.date<asOf).length};
   }
-  root.KryosCommitment={cycle,items,today,number,dates,ensure,day,evaluate,apply,actionChanged,taskComplete,journey};
+  root.KryosCommitment={cycle,items,today,number,dates,ensure,day,evaluate,apply,actionChanged,taskComplete,journey,configure,isCommitmentDay};
 })(globalThis);

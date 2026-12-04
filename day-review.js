@@ -7,7 +7,7 @@
     const previous=review?life.s\u0061dhana.receipts?.[review.id]?.result:null;
     const pending=!!review&&review.after.revision!==day.revision;
     let result=null,error='';
-    if(day.planSet&&!missing.length&&date<KryosCommitment.today(now)&&date!==KryosCommitment.cycle.dayZero){
+    if(day.planSet&&!missing.length&&date<KryosCommitment.today(now)&&KryosCommitment.isCommitmentDay(date)){
       try{result=KryosCommitment.apply(structuredClone(copy),{type:'day.review',expectedRevision:day.revision},date,now,'preview:'+date+':'+day.revision);}catch(e){error=e.message;}
     }
     return {day,missing,previous,pending,result,error};
@@ -15,7 +15,7 @@
   window.KryosDayReview={model};
   KryosUI.renders.register('command','command.review',{order:20,after(_view,html){
     let date=commitmentSelected();
-    if(date<KryosCommitment.cycle.dayZero||date>KryosCommitment.cycle.endDate)return html;
+    if(date<KryosCommitment.cycle.dayZero||date>(KryosCommitment.cycle.commitmentEndDate||KryosCommitment.cycle.endDate))return html;
     const m=model(commitmentLife(),date),today=KryosCommitment.today(),preparation=date===KryosCommitment.cycle.dayZero;
     const label=preparation?'Preparation':date>today?'Planned day':date===today?'In progress':m.pending?'Changes need confirmation':m.previous==='won'?'Battle won':m.previous==='not-won'?'Battle not won':m.missing.length||!m.day.planSet?'Needs answers':'Ready to review';
     const start=html.indexOf('<section class="command-battle '),end=html.indexOf('</section>',start);

@@ -1,7 +1,7 @@
 /* Catch-up navigation reads existing dated records; it never scores absence. */
 (function(){
   function build(life,today){
-    return KryosCommitment.dates().filter(date=>date<today).flatMap(date=>{
+    return KryosCommitment.dates().filter(date=>date<today&&KryosCommitment.isCommitmentDay(date)).flatMap(date=>{
       const m=KryosDayReview.model(life,date);
       if(m.previous&&!m.pending)return [];
       return [{date,number:KryosCommitment.number(date),pending:m.pending,unanswered:m.missing.length,planSet:m.day.planSet,tasks:m.day.tasks.length}];

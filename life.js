@@ -41,6 +41,7 @@ function lifeStore() {
     taskState.life.innerCommand.previousCovenant ||= { ...taskState.life.innerCommand.covenant };
     taskState.life.innerCommand.covenant = { startDate: '2026-09-26', endDate: '2026-11-12', days: 48, title: '48-Day Commitment Cycle' };
   }
+  if(typeof KryosCommitment!=='undefined') KryosCommitment.configure(taskState.life);
   return taskState.life;
 }
 function lifeOptions(items) { return items.map(x => `<option>${escapeHtml(x)}</option>`).join(''); }
