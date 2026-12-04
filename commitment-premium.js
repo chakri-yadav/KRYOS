@@ -56,6 +56,26 @@ function commandTaskCard(task,life,date,future,nextId) {
 }
 KryosUI.renders.setBase('command','command.reading',renderCommandReading);
 function commandDraftKey(date){return JSON.stringify([typeof accountMode==='string'?accountMode:'personal',typeof syncState==='object'?syncState.userId||'':'',date]);}
+function renderCommandRelatedActivity(life, date, today) {
+  if (typeof collectProgressEvidence !== 'function' ||
+      typeof taskState === 'undefined' || typeof careerState === 'undefined') return '';
+  const evidence = collectProgressEvidence(life, taskState, careerState, today)
+    .filter(row => row.date === date);
+  const rhythm = evidence.filter(row => row.source === 'Rhythm');
+  const career = evidence.filter(row => row.source === 'Career');
+  const marketing = (life.marketingSummaries || []).find(row =>
+    row.date === date && row.workspaceId === 'marketing-onedrive');
+  const list = rows => rows.length
+    ? `<ul>${rows.map(row => `<li>${escapeHtml(row.title)}</li>`).join('')}</ul>`
+    : '<p>No activity recorded</p>';
+  return `<details class="command-paper" id="command-related-activity">
+    <summary>Related activity for this day</summary>
+    <h3>Rhythm</h3>${list(rhythm)}
+    <h3>Career</h3>${list(career)}
+    <h3>Marketing</h3><p>${marketing ? `${Number(marketing.submittedCount)} submitted · approved summary` : 'No approved summary'}</p>
+    <p>These records are shown for context. Your verdict uses the commitments and requirements for this day.</p>
+  </details>`;
+}
 function renderCommandReading() {
   commitmentLife();
   const selected=commitmentSelected();if(selected<KryosCommitment.cycle.dayZero||selected>KryosCommitment.cycle.endDate){
@@ -82,6 +102,7 @@ function renderCommandReading() {
     ${incidents.map(b=>`<article class="command-incident"><strong>${b.boundaries.map(id=>escapeHtml(KryosCommitment.items.find(i=>i.id===id)?.label||id)).join(' · ')}</strong>${b.note?`<p>${escapeHtml(b.note)}</p>`:''}<small>${b.recovered?'Return recorded':'Return not yet recorded'}</small><div>${!b.recovered?`<button type="button" data-commitment-recover="${escapeHtml(b.id)}">I returned to action</button>`:''}<button type="button" data-commitment-breach-correct="${escapeHtml(b.id)}">Correct mistaken incident</button></div></article>`).join('')}</section></div>
     <section class="command-battle ${result.status}" aria-label="Daily battle"><div><p class="section-kicker">TODAY'S BATTLE</p><h2 role="status">${result.status==='practice'?'Practice day':states[result.status]}</h2><p>${n===0?'Preparation has no win/loss score.':`${result.complete}/${result.total} must-do tasks complete · ${confirmed}/${items.length} daily items confirmed${incidents.length?` · ${incidents.length} incident${incidents.length===1?'':'s'} recorded`:''}`}</p>${d.reviewedAt&&result.reasons.length?`<p class="command-battle-reasons">${result.reasons.map(escapeHtml).join(' · ')}</p>`:''}<small id="commitment-sync" role="status">${escapeHtml(typeof actionSyncLabel==='function'?actionSyncLabel():'Saved on this device')}</small></div><div class="command-review-action"><button type="button" class="primary-button" data-commitment-review ${future||n===0||!KryosCommitment.isCommitmentDay(date)||date>=today?'disabled':''}>${d.reviewedAt?'Review updated evidence':'Review this day'}</button><small>${n===0?`Your first battle is ${escapeHtml(commandDateLabel(KryosCommitment.cycle.startDate))}.`:date>=today?'Review after the day ends.':'Report when free; record when it happened.'}</small></div></section>
 
+    ${renderCommandRelatedActivity(life,date,today)}
     ${renderCommandJourney(life,date,today)}
     <details id="command-history" class="command-history"><summary>Previous Commitment history and corrections</summary>${(life.s\u0061dhana.previousCycles||[]).map(c=>`<p>${escapeHtml(c.covenant.startDate)} – ${escapeHtml(c.covenant.endDate)} · ${c.records.length} preserved records</p>`).join('')}<p>${life.s\u0061dhana.history.length} changes recorded for this cycle.</p></details></section>`;
 }

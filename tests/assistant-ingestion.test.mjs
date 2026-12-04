@@ -158,3 +158,35 @@ test('statement import stores structured facts once by private document fingerpr
   assert.equal(second.tasks.money.statementCycles[0].promoInterestCents, 7000);
   assert.equal(second.effects[0].area, 'Money');
 });
+
+test('assistant partial progress and standalone return match direct dated entry', () => {
+  const core = globalThis.KryosCommitment;
+  const date = '2026-08-12';
+  const now = '2026-08-13T18:00:00Z';
+  const prefix = '\u0073\u0061\u0064\u0068\u0061\u006e\u0061.';
+  const fixture = structuredClone(baseTasks);
+  fixture.life.innerCommand = {activeProgram:{startDate:'2026-08-10',days:20,commitmentDays:8}};
+  core.apply(fixture.life,{type:'task.assign',title:'Sample task',kind:'quantity',target:5},date,now,'setup');
+  const task = core.day(fixture.life,date).tasks[0];
+  const quote = 'I finished two units and returned to work.';
+  const operations = [
+    {type:prefix+'task.progress',taskId:task.id,value:2,expectedRevision:1,evidence_quote:quote},
+    {type:prefix+'day.return',expectedRevision:2,evidence_quote:quote},
+  ];
+  const request = {...makeRequest(operations,quote),local_date:date};
+  const projected = projectRequest(request,fixture,baseCareer,now);
+  const direct = structuredClone(fixture);
+  operations.forEach((operation,index)=>core.apply(direct.life,{...operation,type:operation.type.slice(prefix.length)},date,now,'direct-'+index));
+  const day = core.day(projected.tasks.life,date);
+  const directDay=core.day(direct.life,date);
+  assert.deepEqual(day.tasks,directDay.tasks);
+  assert.equal(day.returns.length,directDay.returns.length);
+  assert.equal(day.breaches.length,0);
+  assert.equal(core.evaluate(projected.tasks.life,date).complete,0);
+  assert.deepEqual(projectRequest(request,fixture,baseCareer,now).effects,projected.effects);
+  const retried = projectRequest(request,projected.tasks,baseCareer,now);
+  assert.equal(core.day(retried.tasks.life,date).returns.length,1);
+  assert.throws(()=>projectRequest({...request,idempotency_key:'conflict-fixture'},projected.tasks,baseCareer,now), /changed/);
+  const intent='I will return to work.';
+  assert.throws(()=>projectRequest({...request,raw_text:intent,operations:[{...operations[1],evidence_quote:intent}]},fixture,baseCareer,now), /completed action/);
+});
