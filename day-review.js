@@ -3,9 +3,12 @@
   function model(life,date,now=new Date().toISOString()){
     const copy=structuredClone(life),day=KryosCommitment.day(copy,date);
     const missing=KryosCommitment.items.filter(i=>i.type!=='guidance'&&!day.items[i.id]);
-    const review=life.s\u0061dhana?.history?.filter(h=>h.date===date&&h.type==='day.review').at(-1);
+    const history=life.s\u0061dhana?.history||[];
+    const review=history.filter(h=>h.date===date&&h.type==='day.review').at(-1);
     const previous=review?life.s\u0061dhana.receipts?.[review.id]?.result:null;
-    const pending=!!review&&review.after.revision!==day.revision;
+    const pending=!!review&&(!day.reviewedAt || history.some(event =>
+      event.date===date && event.after.revision>review.after.revision &&
+      !['day.return','breach.recover'].includes(event.type)));
     let result=null,error='';
     if(day.planSet&&!missing.length&&date<KryosCommitment.today(now)&&KryosCommitment.isCommitmentDay(date)){
       try{result=KryosCommitment.apply(structuredClone(copy),{type:'day.review',expectedRevision:day.revision},date,now,'preview:'+date+':'+day.revision);}catch(e){error=e.message;}

@@ -64,6 +64,7 @@ document.addEventListener('click',event=>{
     if(el.dataset.commitmentMissed)commitmentMutate({type:'item.set',itemId:el.dataset.commitmentMissed,value:'missed'});
     if(el.hasAttribute('data-commitment-empty'))commitmentMutate({type:'plan.empty'});
     if(el.hasAttribute('data-commitment-review'))commitmentMutate({type:'day.review'});
+    if(el.hasAttribute('data-commitment-return'))commitmentMutate({type:'day.return'});
     if(el.dataset.commitmentRecover)commitmentMutate({type:'breach.recover',breachId:el.dataset.commitmentRecover});
   }catch(error){lifeNotice=error.message;renderLifeJournal();}
 });

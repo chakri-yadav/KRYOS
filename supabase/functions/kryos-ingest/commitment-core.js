@@ -121,6 +121,9 @@
       if(!Array.isArray(operation.boundaries)||!operation.boundaries.length||operation.boundaries.some(id=>!items.some(i=>i.id===id&&i.type==='boundary'))) throw new Error('Select one or more boundaries.');
       d.breaches.push({id:key+':breach',boundaries:[...new Set(operation.boundaries)],note:String(operation.note||'').slice(0,500),recordedAt:now,recovered:operation.recovered===true});
       operation.boundaries.forEach(id=>d.items[id]='missed');
+    } else if(type==='day.return') {
+      d.returns ||= [];
+      d.returns.push({id:key+':return',recordedAt:now});
     } else if(type==='breach.recover') {
       const b=d.breaches.find(b=>b.id===operation.breachId&&!b.correctedAt); if(!b) throw new Error('Incident not found.');
       b.recovered=true; b.recoveredAt=now;
@@ -134,6 +137,7 @@
       if(!d.planSet||items.some(i=>i.type!=='guidance'&&!d.items[i.id])) throw new Error('Confirm the plan and each daily item before reviewing.');
       d.tasks.forEach(t=>t.missed=!taskComplete(t,life,date)); d.reviewedAt=now;
     } else throw new Error('Unknown Commitment operation.');
+    if (!['day.review','day.return','breach.recover'].includes(type)) d.reviewedAt=null;
     d.revision++; d.updatedAt=now;
     s.history.push({id:key,date,type,at:now,reason:String(operation.reason||''),before,after:structuredClone(d)});
     const result=evaluate(life,date);
@@ -149,6 +153,7 @@
       const before=structuredClone(d);
       if(action.status!=='done') {t.progress={value:0,occurredDate:d.date,recordedAt:now};t.missed=!!d.reviewedAt;}
       else if(date===d.date) {t.progress={value:t.target,occurredDate:date,recordedAt:now};t.missed=false;}
+      d.reviewedAt=null;
       d.revision++; d.updatedAt=now;
       s.history.push({id:now+':'+t.id,date:d.date,type:'action.status',at:now,before,after:structuredClone(d)});
     }
@@ -158,7 +163,7 @@
     const days=dates().map((date,index)=>{
       const record=snapshot.s\u0061dhana.days[date],result=evaluate(snapshot,date);
       const state=date>asOf?'upcoming':result.status==='won'?'won':result.status==='not-won'?'not-won':date===asOf?'in-progress':!isCommitmentDay(date)?(record?.revision?'recorded':'unrecorded'):'awaiting-review';
-      return {date,number:index+1,state,recovered:(record?.breaches||[]).some(b=>!b.correctedAt&&b.recovered)};
+      return {date,number:index+1,state,recovered:!!record?.returns?.length||(record?.breaches||[]).some(b=>!b.correctedAt&&b.recovered)};
     });
     return {cycle:{...cycle},days,won:days.filter(d=>d.state==='won').length,elapsed:days.filter(d=>d.date<asOf).length};
   }

@@ -95,3 +95,33 @@ test('the next step resumes from saved practice on the selected date', () => {
   context.commitmentLife = () => persisted;
   assert.match(resume(), /Practice recorded/);
 });
+
+test('linked evidence, distinct returns and corrected reviews stay date-scoped', () => {
+  const {context,life} = setup('2026-11-19');
+  const date='2026-11-19', now='2026-11-20T18:00:00Z';
+  const apply = (operation,key) => C.apply(life,operation,date,now,key);
+  life.actions.push({id:'fixture-action',title:'Fixture action',status:'open'});
+  apply({type:'task.assign',actionId:'fixture-action',title:'Fixture action'},'assign');
+  life.actions[0].status='done';
+  C.actionChanged(life,life.actions[0],date,now);
+  assert.deepEqual(life.actions[0].completionDates,[date]);
+  assert.equal(C.evaluate(life,date).complete,1);
+  vm.runInContext(fs.readFileSync(new URL('../progress-evidence.js',import.meta.url),'utf8'),context);
+  assert.equal(context.collectProgressEvidence(life,{},{},date).filter(row=>row.source==='Actions').length,1);
+  for (const item of C.items.filter(item=>item.type!=='guidance')) {
+    apply({type:'item.set',itemId:item.id,value:'kept'},item.id);
+  }
+  const boundaries=C.items.filter(item=>item.type==='boundary').slice(0,2).map(item=>item.id);
+  apply({type:'breach.record',boundaries},'incident');
+  assert.equal(apply({type:'day.review'},'review').result,'not-won');
+  apply({type:'day.return'},'return');
+  const day=C.day(life,date);
+  assert.equal(day.returns.length,1);
+  assert.equal(day.breaches[0].recovered,false);
+  assert.deepEqual(day.breaches[0].boundaries,boundaries);
+  assert.equal(C.evaluate(life,date).status,'not-won');
+  apply({type:'breach.correct',breachId:day.breaches[0].id,reason:'Incorrect entry'},'correction');
+  assert.equal(C.evaluate(life,date).status,'open');
+  assert.equal(day.reviewedAt,null);
+  assert.equal(C.day(life,'2026-11-20').returns,undefined);
+});
