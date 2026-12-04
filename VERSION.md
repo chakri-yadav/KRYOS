@@ -9,7 +9,7 @@ major.minor.patch
 Canonical current version:
 
 ```text
-0.53.8
+0.54.0
 ```
 
 ## Meaning

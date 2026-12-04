@@ -1,0 +1,227 @@
+/* Local design preview. Theme scope follows the visible route. */
+body:has(:is(#journal-view, #actions-view, #rhythm-view, #career-view, #progress-view, #rewards-view, #money-view, #settings-view):not(.is-hidden)) {
+  color-scheme: dark;
+  --kryos-canvas: #101712;
+  --kryos-surface: #1a241d;
+  --kryos-raised: #29362b;
+  --kryos-text: #fff5e5;
+  --kryos-text-secondary: #bdc7bb;
+  --kryos-divider: #465447;
+  --kryos-control-border: #819480;
+  --kryos-action: #ffad62;
+  --kryos-action-hover: #ffc18a;
+  --kryos-action-pressed: #ed9550;
+  --kryos-on-action: #172017;
+  --kryos-focus: #ffad62;
+  --kryos-positive: #a1d5ae;
+  --kryos-positive-surface: #253b2c;
+  --kryos-information: #a8c8f3;
+  --kryos-information-surface: #273749;
+  --kryos-attention: #efcdab;
+  --kryos-attention-surface: #413125;
+  --kryos-negative: #ffb4ad;
+  --kryos-negative-surface: #432b2b;
+  --kryos-error: var(--kryos-negative);
+  --kryos-error-surface: var(--kryos-negative-surface);
+  --muted: var(--kryos-text-secondary);
+  --kryos-learning: #d1b8ef;
+  --kryos-learning-surface: #3b3048;
+  background: var(--kryos-canvas);
+  color: var(--kryos-text);
+  font-family: var(--kryos-font);
+}
+
+body:has(:is(#journal-view, #actions-view, #rhythm-view, #career-view, #progress-view, #rewards-view, #money-view, #settings-view):not(.is-hidden))
+  :is(.app-shell, .main, .sidebar, .topbar, .mobile-nav) {
+  background: var(--kryos-canvas);
+  color: var(--kryos-text);
+  border-color: var(--kryos-divider);
+}
+
+body:has(:is(#journal-view, #actions-view, #rhythm-view, #career-view, #progress-view, #rewards-view, #money-view, #settings-view):not(.is-hidden))
+  :is(.topbar h1, .brand-title, .nav-item, .mobile-nav-item) { color: var(--kryos-text); }
+
+body:has(:is(#journal-view, #actions-view, #rhythm-view, #career-view, #progress-view, #rewards-view, #money-view, #settings-view):not(.is-hidden))
+  :is(.brand-subtitle, .eyebrow) { color: var(--kryos-text-secondary); }
+
+body:has(:is(#journal-view, #actions-view, #rhythm-view, #career-view, #progress-view, #rewards-view, #money-view, #settings-view):not(.is-hidden))
+  :is(.nav-item, .mobile-nav-item).is-active {
+  background: var(--kryos-raised);
+  color: var(--kryos-action);
+  box-shadow: inset 0 0 0 1px var(--kryos-action);
+}
+
+#journal-view .command-premium-purpose {
+  --command-soft: var(--kryos-raised);
+}
+#journal-view .command-premium-purpose > p:not(.section-kicker) {
+  font-family: Georgia, serif;
+  font-size: clamp(1.25rem, 2.5vw, 1.7rem);
+  line-height: 1.5;
+  max-width: 66ch;
+}
+#journal-view .command-visual-panel > h2 { font-family: Georgia, serif; }
+
+body:has(:is(#journal-view, #actions-view, #rhythm-view, #career-view, #progress-view, #rewards-view, #money-view, #settings-view):not(.is-hidden)) {
+  & :is(.app-shell, dialog) .primary-button {
+    background: var(--kryos-action);
+    border-color: var(--kryos-action);
+    color: var(--kryos-on-action);
+  }
+  & :is(.app-shell, dialog) .primary-button:hover:not(:disabled) {
+    background: var(--kryos-action-hover);
+    border-color: var(--kryos-action-hover);
+  }
+  & :is(.app-shell, dialog) .primary-button:active:not(:disabled) {
+    background: var(--kryos-action-pressed);
+    border-color: var(--kryos-action-pressed);
+  }
+  & :is(.app-shell, dialog) :is(.secondary-button, .dialog-close, .mobile-refresh-button),
+  & .shared-day-controls :is(button, input),
+  & dialog :is(input:not([type=hidden], [type=checkbox], [type=radio]), textarea, select),
+  & :is(#journal-view, #actions-view) :is(input:not([type=hidden], [type=checkbox], [type=radio]), textarea, select) {
+    background: var(--kryos-surface);
+    border-color: var(--kryos-control-border);
+    color: var(--kryos-text);
+  }
+  & :is(.app-shell, dialog) :is(.secondary-button, .dialog-close, .mobile-refresh-button):hover:not(:disabled),
+  & .shared-day-controls button:hover:not(:disabled) {
+    background: var(--kryos-raised);
+    border-color: var(--kryos-action);
+  }
+  & :is(.app-shell, .mobile-nav, dialog) :is(button, input, a, textarea, select, summary, [tabindex]):focus-visible {
+    outline: 3px solid var(--kryos-focus);
+    outline-offset: 3px;
+  }
+  & :is(.app-shell, dialog) :disabled { cursor: default; }
+  & dialog:open {
+    background: var(--kryos-raised);
+    color: var(--kryos-text);
+    border-color: var(--kryos-control-border);
+  }
+  & dialog::backdrop { background: rgb(5 10 6 / .75); }
+  & dialog :is(h2, h3, label) { color: var(--kryos-text); }
+  & dialog .section-kicker { color: var(--kryos-text-secondary); }
+  & [role="tooltip"] {
+    color: var(--kryos-text);
+    background: var(--kryos-raised);
+    border: 1px solid var(--kryos-control-border);
+  }
+  & :is(.global-cloud-state, .action-sync-state) { border: 1px solid currentColor; }
+  & :is(.global-cloud-state, .action-sync-state).state-local {
+    background: var(--kryos-surface);
+    color: var(--kryos-text-secondary);
+  }
+  & :is(.app-shell, dialog) [role="alert"] { color: var(--kryos-error); }
+  & .shared-day-context[data-date-mode="history"] { border-left-color: var(--kryos-action); }
+}
+
+@media (forced-colors: active) {
+  body:has(:is(#journal-view, #actions-view, #rhythm-view, #career-view, #progress-view, #rewards-view, #money-view, #settings-view):not(.is-hidden))
+    :is(.app-shell, .mobile-nav, dialog) :focus-visible { outline-color: Highlight; }
+}
+
+#actions-view :is(.action-next, .action-card.is-focused) { background: var(--kryos-raised); }
+#actions-view .action-open-count strong { color: var(--kryos-text); }
+#actions-view :is(.action-add summary, .action-add form, .action-controls .icon-button) {
+  background: var(--kryos-surface);
+  border-color: var(--kryos-control-border);
+  color: var(--kryos-text);
+}
+#actions-view :is(.action-main p, .action-meta, .action-undated) { color: var(--kryos-text-secondary); }
+#actions-view :is(.action-domain, .action-meta time) { background: var(--kryos-raised); }
+#actions-view :is(.action-priority.important, .action-meta .deadline-today) {
+  color: var(--kryos-attention);
+  background: var(--kryos-attention-surface);
+}
+#actions-view :is(.action-priority.critical, .action-meta .deadline-overdue) {
+  color: var(--kryos-error);
+  background: var(--kryos-error-surface);
+}
+#actions-view .action-meta .deadline-soon {
+  color: var(--kryos-information);
+  background: var(--kryos-information-surface);
+}
+#actions-view .action-meta .deadline-future { color: var(--kryos-text-secondary); }
+
+/* Rhythm counter states and Career roadmap cues. */
+#rhythm-view :is(.rhythm-command, .rhythm-overview, .rhythm-settings, .rhythm-surface, .rhythm-item),
+#career-view :is(.studio-context, .studio-path, .studio-hero, .career-workflow-module, .module-block, .career-section) {
+  color: var(--kryos-text);
+  background: var(--kryos-surface);
+  border-color: var(--kryos-divider);
+}
+#rhythm-view .rhythm-item.is-done,
+#rhythm-view .rhythm-group-complete {
+  color: var(--kryos-positive);
+  background: var(--kryos-positive-surface);
+  border-color: var(--kryos-positive);
+}
+#rhythm-view :is(.rhythm-item-icon, .rhythm-week-pulse button.is-selected) {
+  color: var(--kryos-action);
+  background: var(--kryos-raised);
+  border-color: var(--kryos-action);
+}
+#rhythm-view :is(.rhythm-group-head > strong, .rhythm-item > b, .rhythm-completed summary) {
+  color: var(--kryos-positive);
+}
+#rhythm-view :is(.rhythm-water-track i, .rhythm-goal-track) { background: var(--kryos-divider); }
+#rhythm-view .rhythm-water-track i.is-filled { background: var(--kryos-information); }
+#rhythm-view :is(.rhythm-goal-track i, .rhythm-week-pulse i) { background: var(--kryos-positive); }
+#career-view .studio-path:is(.active, .is-active, [aria-pressed="true"]) {
+  background: var(--kryos-raised);
+  border-color: var(--kryos-action);
+}
+
+/* Reports, rewards, and account surfaces share the same reading contrast. */
+#progress-view :is(.life-section, .progress-flow-days, .progress-flow-details, .progress-career-band, .deadline-progress-panel, .life-evidence),
+#rewards-view :is(.reward-week-card, .reward-review, .reward-assessment-changes, .reward-v5-capture, .reward-card, .reward-v5-history, .life-section),
+#money-view :is(.money-dated-records, .money-flow-navigation, .money-surface),
+#settings-view :is(.section-card, .settings-hero, .settings-flow-release, .version-badge, .sync-details, .metric-tile),
+:is(#progress-view, #rewards-view) :is(.shared-day-summary, .review-queue, .marketing-integration) {
+  background: var(--kryos-surface);
+  color: var(--kryos-text);
+  border-color: var(--kryos-divider);
+}
+#progress-view .life-section.evidence-today {
+  background: radial-gradient(ellipse at top right, #2c372b, #101712);
+  border-left-color: var(--kryos-action);
+}
+#progress-view .evidence-today :is(h2, .evidence-today-stat) { color: var(--kryos-text); }
+#progress-view .evidence-today :is(.section-kicker, .evidence-today-copy > p:not(.section-kicker)) {
+  color: var(--kryos-text-secondary);
+}
+#rewards-view .reward-hero > div + div { background: var(--kryos-raised); border-color: var(--kryos-divider); }
+#money-view .money-primary-actions button {
+  background: var(--kryos-surface);
+  color: var(--kryos-action);
+  border-color: var(--kryos-control-border);
+}
+#money-view :is(.money-command-stat strong, td), #rewards-view .reward-hero strong,
+#progress-view :is(.evidence-today-stat, .evidence-journey) { font-variant-numeric: tabular-nums; }
+
+:is(#rhythm-view, #career-view, #progress-view, #money-view, #settings-view) .section-kicker {
+  color: var(--kryos-text-secondary);
+}
+#career-view .studio-top p:not(.section-kicker),
+#progress-view .shared-day-summary p { color: var(--kryos-text-secondary); }
+#career-view .studio-next .career-next-check { color: var(--kryos-on-action); }
+#career-view .studio-next .career-next-check input { accent-color: var(--kryos-on-action); }
+#progress-view .progress-title h1,
+#rhythm-view .rhythm-section-head > strong { color: var(--kryos-text); }
+#progress-view .progress-title > span,
+#progress-view .shared-day-summary .shared-day-summary-grid > div,
+#rhythm-view :is(.rhythm-overview button, .rhythm-weekly-row > button) {
+  background: var(--kryos-raised);
+  border-color: var(--kryos-control-border);
+  color: var(--kryos-text);
+}
+#money-view .money-command > div { border-color: var(--kryos-divider); }
+
+/* Shared by the chart segments and their legend swatches. */
+#progress-view :is(.evidence-stack, .evidence-legend) .evidence-color-1 { background-image: repeating-linear-gradient(0deg, transparent 0 3px, #10171280 3px 5px); }
+#progress-view :is(.evidence-stack, .evidence-legend) .evidence-color-2 { background-image: repeating-linear-gradient(90deg, transparent 0 3px, #10171280 3px 5px); }
+#progress-view :is(.evidence-stack, .evidence-legend) .evidence-color-3 { background-image: repeating-linear-gradient(45deg, transparent 0 3px, #10171280 3px 5px); }
+#progress-view :is(.evidence-stack, .evidence-legend) .evidence-color-4 { background-image: repeating-linear-gradient(-45deg, transparent 0 3px, #10171280 3px 5px); }
+#progress-view :is(.evidence-stack, .evidence-legend) .evidence-color-5 { background-image: radial-gradient(circle, #101712b0 1px, transparent 1.5px); background-size: 5px 5px; }
+#progress-view :is(.evidence-stack, .evidence-legend) .evidence-color-6 { background-image: repeating-linear-gradient(0deg, transparent 0 1px, #10171290 1px 2px); }
