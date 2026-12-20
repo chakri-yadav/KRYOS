@@ -31,7 +31,7 @@ function openReview(trigger) {
   const dialog = document.createElement('dialog');
   dialog.id = 'career-review-dialog';
   dialog.setAttribute('aria-label','Career Spaced Review');
-  dialog.innerHTML = '<header><strong>KRYOS / Career</strong><button type="button" data-close-review>Close</button></header><div data-review-view></div>';
+  dialog.innerHTML = '<header class="review-toolbar"><span>Career <span aria-hidden="true">/</span> <strong>Spaced Review</strong></span><button type="button" data-close-review>Close</button></header><div data-review-view></div>';
   const view = dialog.querySelector('[data-review-view]');
   dialog.querySelector('[data-close-review]').onclick = () => dialog.close();
   dialog.addEventListener('close', () => { dialog.remove(); trigger.focus(); }, {once:true});
@@ -44,6 +44,12 @@ function openReview(trigger) {
   document.body.append(dialog);
   dialog.showModal();
   const titles = { 'not-yet':'Not yet', 'with-effort':'With effort', solid:'Solid', 'revisited-only':'Revisited only' };
+  const descriptions = {
+    'not-yet': 'I couldn’t recall it on my own.',
+    'with-effort': 'I remembered after thinking it through.',
+    solid: 'I remembered on my own.',
+    'revisited-only': 'I looked over the material.',
+  };
   const escapeText = value => String(value ?? '').replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
   const format = day => new Intl.DateTimeFormat('en-US', {dateStyle:'long', timeZone:'UTC'}).format(new Date(day + 'T00:00:00Z'));
   let error = '';
@@ -62,19 +68,21 @@ function openReview(trigger) {
     const active = flow.active;
     const receipt = flow.receipt;
     const remaining = flow.plan.entries.filter(entry => entry.status === 'pending').length;
+    const reviewed = flow.plan.entries.filter(entry => entry.status === 'done' || entry.status === 'revisited').length;
     if (page === 'today') {
       const next = active ?? flow.next;
       view.innerHTML = '<h1>Spaced Review</h1>' + tabs() +
-        (receipt ? '<section role="status"><h2>Review saved</h2><p>' + titles[receipt.outcome] + '</p><p>' +
+        (receipt ? '<section class="review-saved"><div role="status"><h2>Review saved</h2><p>' + titles[receipt.outcome] + ' · ' +
           (receipt.outcome === 'revisited-only' ? 'Recall schedule kept.' : 'Next review ' + format(receipt.nextDueOn)) +
-          '</p>' + (flow.canUndo && !active ? button('undo', 'Undo last review') : '') + '</section>' : '') +
-        '<section><h2>Today’s reviews</h2><p>' + remaining + ' remaining in your plan.</p>' +
-        (next ? '<article><small>UP NEXT · ' + escapeText(next.roadmap) + '</small><h3>' + escapeText(next.title) + '</h3>' +
+          '</p></div>' + (flow.canUndo && !active ? button('undo', 'Undo last review') : '') + '</section>' : '') +
+        '<section><div class="row"><h2>Today’s reviews</h2><span class="review-count">' + remaining + ' left</span></div>' +
+        (flow.plan.entries.length ? '<progress aria-label="Today’s reviews completed" value="' + reviewed + '" max="' + flow.plan.entries.length + '"></progress>' : '') +
+        (next ? '<article class="review-next"><div><small>' + (active ? 'PAUSED' : 'UP NEXT') + ' · ' + escapeText(next.roadmap) + '</small><h3>' + escapeText(next.title) + '</h3></div>' +
           button('start', active ? 'Resume review' : 'Start review', true) + '</article>' :
-          '<p>' + (flow.plan.entries.length ? 'Today’s plan complete.' : 'Nothing due today.') + '</p>') +
-        flow.plan.entries.map(entry => '<div class="entry row"><span>' +
+          '<p class="review-empty">' + (flow.plan.entries.length ? (reviewed === flow.plan.entries.length ? 'Today’s plan is complete.' : 'You’re done for now. Deferred items are in Schedule.') : 'Nothing due today. Completed roadmap items will appear here when they’re ready.') + '</p>') +
+        (flow.plan.entries.length ? '<details class="review-plan"><summary>View today’s plan</summary>' + flow.plan.entries.map(entry => '<div class="entry row"><span>' +
           escapeText(flow.library.find(item => item.id === entry.id).title) + '</span><small>' +
-          ({pending:'Pending',done:'Reviewed',revisited:'Revisited',deferred:'Deferred'})[entry.status] + '</small></div>').join('') +
+          ({pending:'Pending',done:'Reviewed',revisited:'Revisited',deferred:'Deferred'})[entry.status] + '</small></div>').join('') + '</details>' : '') +
         button('career', 'Finish for now') + '</section>';
     } else if (page === 'schedule') {
       const { days, overdue } = flow.schedule;
@@ -102,13 +110,13 @@ function openReview(trigger) {
           (event.untilOn ? 'Deferred until ' + format(event.untilOn) + ' · ' : '') +
           'Due ' + dueLabel(event.dueOn) + '</p></div>').join('') || '<p>No review activity yet.</p>') + '</section>';
     } else {
-      view.innerHTML = '<h1>' + escapeText(active.title) + '</h1>' + button('today', 'Back to Today') +
+      view.innerHTML = '<h1>' + escapeText(active.title) + '</h1>' +
         '<section><p class="muted">' + escapeText(active.roadmap) + ' · Completed ' + (active.completedOn ? format(active.completedOn) : 'date unavailable') +
         '</p><article><h2>Your original roadmap item</h2><p>' + escapeText(active.original) +
         '</p></article><h2>How well did you remember this?</h2>' +
         Object.entries(titles).map(([value, title]) => '<button class="choice" data-action="' + value +
-          '"><span>' + title + '</span><small>' + (value === 'revisited-only' ? 'Keep recall schedule' : format(flow.estimate(value))) +
-          '</small></button>').join('') + '</section><div class="row">' +
+          '"><span><strong>' + title + '</strong><small class="choice-description">' + descriptions[value] + '</small></span><small>' + (value === 'revisited-only' ? 'Keep recall schedule' : format(flow.estimate(value))) +
+        '</small></button>').join('') + '</section><div class="row review-actions">' +
         button('later', 'Review later · tomorrow') + button('today', 'Pause and exit') +
         button('career', 'Finish for now') + '</div>';
     }

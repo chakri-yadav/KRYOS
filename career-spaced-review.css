@@ -14,3 +14,26 @@
 #career-review-dialog button[aria-current="page"],#career-review-dialog button[aria-pressed="true"]{border-color:var(--accent);color:var(--accent)}
 #career-review-dialog input{min-height:44px;padding:8px 12px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:inherit;font:inherit}
 #career-review-dialog a{color:var(--accent)}
+#career-review-dialog{padding:0;line-height:1.55;overscroll-behavior:contain;box-shadow:0 24px 64px #16251c30}
+#career-review-dialog .review-toolbar{position:sticky;top:0;z-index:1;padding:10px 24px;background:var(--panel);border-bottom:1px solid var(--line);color:var(--muted)}
+#career-review-dialog .review-toolbar strong{color:var(--kryos-text)}
+#career-review-dialog [data-review-view]{padding:8px 24px 24px}
+#career-review-dialog h1{letter-spacing:-.035em;scroll-margin-top:80px}
+#career-review-dialog h3{margin:4px 0 0}
+#career-review-dialog .review-next,#career-review-dialog .review-saved{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:14px}
+#career-review-dialog .review-saved{border-color:var(--accent);background:var(--kryos-positive-surface)}
+#career-review-dialog .review-saved p,#career-review-dialog .row h2{margin:0}
+#career-review-dialog .review-count{padding:3px 12px;border-radius:999px;background:var(--kryos-positive-surface);color:var(--accent);font-weight:650}
+#career-review-dialog progress{display:block;width:100%;height:8px;margin:12px 0;accent-color:var(--accent)}
+#career-review-dialog .review-plan{margin:12px 0}
+#career-review-dialog summary{padding:10px 0;cursor:pointer}
+#career-review-dialog .review-empty{margin:16px 0;max-width:56ch}
+#career-review-dialog .choice{align-items:center;padding:12px 16px}
+#career-review-dialog .choice-description{display:block;margin-top:2px}
+#career-review-dialog button[aria-current="page"],#career-review-dialog button[aria-pressed="true"]{background:var(--kryos-positive-surface);font-weight:650}
+#career-review-dialog :is(button,input,summary):focus-visible{outline:3px solid var(--accent);outline-offset:3px;scroll-margin-block:80px 20px}
+#career-review-dialog button:not(.primary):hover{background:var(--kryos-positive-surface);border-color:var(--accent)}
+#career-review-dialog .primary:hover{background:var(--kryos-action-hover)}
+@media(prefers-reduced-motion:no-preference){
+  #career-review-dialog button{transition:background-color 140ms ease,border-color 140ms ease}
+}
