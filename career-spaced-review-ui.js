@@ -27,12 +27,56 @@ function reviewItems(career) {
   return result;
 }
 
-function readReviewWorkspace() {
+function reviewStorage() {
   const scope = careerFlowContextKey('spaced-review');
-  return createReviewWorkspace(toDateKey(), {
+  return {
     getItem:key => localStorage.getItem(scope + ':' + key),
     setItem:(key,value) => localStorage.setItem(scope + ':' + key,value),
-  }, reviewItems(careerState));
+  };
+}
+
+function readReviewWorkspace(storage = reviewStorage()) {
+  return createReviewWorkspace(toDateKey(), storage, reviewItems(careerState));
+}
+
+const reviewKey = 'career-spaced-review-v1';
+async function connectReviewCloud() {
+  if (location.hostname !== 'chakri-yadav.github.io' || isDemoMode()) return null;
+  const session = await refreshSyncAuthState({ silent:true });
+  if (!session) return null;
+  const client = getSupabaseClient();
+  const profile = await ensureSupabaseProfile(session);
+  const cache = reviewStorage();
+  let revision;
+  let current;
+  async function pull() {
+    const { data, error } = await client.from('kryos_career_review_state')
+      .select('revision,payload').eq('profile_id',profile).maybeSingle();
+    if (error) throw error;
+    revision = data?.revision ?? 0;
+    const cached = cache.getItem(reviewKey);
+    const remote = data ? JSON.stringify(data.payload) : null;
+    if (cached && remote && cached !== remote && !cache.getItem(reviewKey + ':before-cloud')) {
+      cache.setItem(reviewKey + ':before-cloud', cached);
+    }
+    current = remote ?? cached;
+    if (revision === 0 && current) {
+      await write(current);
+    } else if (current) {
+      cache.setItem(reviewKey,current);
+    }
+  }
+  async function write(serialized) {
+    const { data, error } = await client.rpc('kryos_write_career_review', {
+      p_profile:profile, p_expected_revision:revision, p_payload:JSON.parse(serialized),
+    });
+    if (error) throw error;
+    revision = data;
+    current = serialized;
+    try { cache.setItem(reviewKey,serialized); } catch { /* Cloud already accepted the change. */ }
+  }
+  await pull();
+  return { pull, write, get snapshot() { return current; } };
 }
 
 function updateCareerReviewTracker() {
@@ -57,7 +101,8 @@ function updateCareerReviewTracker() {
   }
 }
 
-function openReview(trigger) {
+async function openReview(trigger) {
+  if (document.querySelector('#career-review-dialog')) return;
   const dialog = document.createElement('dialog');
   dialog.id = 'career-review-dialog';
   dialog.setAttribute('aria-label','Career Spaced Review');
@@ -69,9 +114,27 @@ function openReview(trigger) {
     updateCareerReviewTracker();
     (trigger.isConnected ? trigger : document.querySelector('[data-open-career-review]'))?.focus();
   }, {once:true});
-  let flow = readReviewWorkspace();
   document.body.append(dialog);
   dialog.showModal();
+  view.textContent = 'Loading review progress…';
+  let cloud;
+  let flow;
+  let pending;
+  function cloudWorkspace() {
+    pending = cloud.snapshot;
+    return readReviewWorkspace({
+      getItem:() => pending,
+      setItem:(_,value) => { pending = value; },
+    });
+  }
+  try {
+    cloud = await connectReviewCloud();
+    flow = cloud ? cloudWorkspace() : readReviewWorkspace();
+  } catch {
+    view.textContent = 'Couldn’t load synced review progress. Close and reopen Spaced Review to retry.';
+    return;
+  }
+  if (!dialog.open) return;
   const titles = { 'not-yet':'Not yet', 'with-effort':'With effort', solid:'Solid', 'revisited-only':'Revisited only' };
   const descriptions = {
     'not-yet': 'I couldn’t recall it on my own.',
@@ -166,10 +229,13 @@ function openReview(trigger) {
       heading.focus();
     }
   }
-  view.addEventListener('click', event => {
+  let saving = false;
+  view.addEventListener('click', async event => {
     const action = event.target.closest('button')?.dataset.action;
-    if (!action) return;
+    if (!action || saving) return;
     error = '';
+    const nextActionWrites = action === 'start' || action === 'later' || action === 'undo' || Object.hasOwn(titles,action);
+    const previousPage = page;
     try {
       if (action === 'start') { flow.start(); page = 'review'; }
       else if (Object.hasOwn(titles, action)) { flow.save(action); page = 'today'; }
@@ -178,7 +244,20 @@ function openReview(trigger) {
       else if (action.startsWith('day:')) { selectedDay = action.slice(4); render(false); view.querySelector('[aria-pressed="true"]').focus(); return; }
       else if (action === 'career') { dialog.close(); return; }
       else page = action;
+      if (cloud && nextActionWrites && pending !== cloud.snapshot) {
+        saving = true;
+        view.setAttribute('aria-busy','true');
+        await cloud.write(pending);
+      }
     } catch (failure) {
+      if (cloud) {
+        page = previousPage;
+        if (failure.message.includes('KRYOS_REVIEW_CONFLICT')) {
+          try { await cloud.pull(); } catch { /* Show the save failure below. */ }
+          page = 'today';
+        }
+        flow = cloudWorkspace();
+      }
       if (failure.message === 'Review activity changed in another tab.') {
         flow = readReviewWorkspace();
         page = 'today';
@@ -186,6 +265,9 @@ function openReview(trigger) {
       } else {
         error = 'Couldn’t save this change. Your place is preserved. Try again.';
       }
+    } finally {
+      saving = false;
+      view.removeAttribute('aria-busy');
     }
     updateCareerReviewTracker();
     render();
@@ -209,8 +291,13 @@ document.addEventListener('click', event => {
   if (entry) openReview(entry);
 });
 KryosUI.renders.register('career','career.spaced-review-tracker',{order:30,after:updateCareerReviewTracker});
-window.addEventListener('focus', updateCareerReviewTracker);
+async function refreshCareerReviewTracker() {
+  if (!document.querySelector('#career-view .career-review-card') || document.querySelector('#career-review-dialog')) return;
+  try { await connectReviewCloud(); } catch { /* Keep the last confirmed tracker visible. */ }
+  updateCareerReviewTracker();
+}
+window.addEventListener('focus', refreshCareerReviewTracker);
 window.addEventListener('storage', event => {
   if (event.key?.endsWith(':career-spaced-review-v1')) updateCareerReviewTracker();
 });
-updateCareerReviewTracker();
+refreshCareerReviewTracker();
