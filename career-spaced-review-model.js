@@ -10,7 +10,7 @@ export function previewDayOffset(day, offset) {
 export function createReviewWorkspace(day, storage, liveItems) {
   const key = 'career-spaced-review-v1';
   const items = liveItems;
-  const saved = storage?.getItem(key);
+  let saved = storage?.getItem(key);
   let state = saved ? JSON.parse(saved) : {
     items, plan: buildPlan(items, { day }), activeId: null, receipt: null, undo: null,
   };
@@ -39,7 +39,12 @@ export function createReviewWorkspace(day, storage, liveItems) {
     ...state.history, { kind, day, itemId: item.id, title: item.title, ...extra },
   ];
   function commit(next) {
-    storage?.setItem(key, JSON.stringify(next));
+    if (storage && storage.getItem(key) !== saved) {
+      throw new Error('Review activity changed in another tab.');
+    }
+    const serialized = JSON.stringify(next);
+    storage?.setItem(key, serialized);
+    saved = serialized;
     state = next;
   }
   const pending = () => state.plan.entries.find(entry => entry.status === 'pending');
@@ -50,6 +55,20 @@ export function createReviewWorkspace(day, storage, liveItems) {
     get plan() { return state.plan; },
     get receipt() { return state.receipt; },
     get canUndo() { return Boolean(state.undo); },
+    get tracker() {
+      const active = state.items.filter(item => item.status === 'active');
+      const entries = state.plan.entries;
+      return {
+        tracked: active.length,
+        due: active.filter(item => (!item.nextDueOn || item.nextDueOn <= day)
+          && (!item.deferredUntilOn || item.deferredUntilOn <= day)
+          && item.lastRecallOn !== day && item.lastRevisitedOn !== day).length,
+        reviewed: entries.filter(entry => entry.status === 'done' || entry.status === 'revisited').length,
+        remaining: entries.filter(entry => entry.status === 'pending').length,
+        deferred: entries.filter(entry => entry.status === 'deferred').length,
+        planned: entries.length,
+      };
+    },
     get library() {
       return state.items.filter(item => item.status === 'active').map(item => ({ ...item }));
     },

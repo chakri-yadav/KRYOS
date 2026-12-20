@@ -1,5 +1,5 @@
 import { enroll } from './spaced-review-scheduler.js';
-import { createReviewWorkspace, previewDayOffset } from './career-spaced-review-model.js';
+import { createReviewWorkspace, previewDayOffset } from './career-spaced-review-model.js?v=3';
 
 function reviewItems(career) {
   const result = [];
@@ -27,6 +27,36 @@ function reviewItems(career) {
   return result;
 }
 
+function readReviewWorkspace() {
+  const scope = careerFlowContextKey('spaced-review');
+  return createReviewWorkspace(toDateKey(), {
+    getItem:key => localStorage.getItem(scope + ':' + key),
+    setItem:(key,value) => localStorage.setItem(scope + ':' + key,value),
+  }, reviewItems(careerState));
+}
+
+function updateCareerReviewTracker() {
+  const card = document.querySelector('#career-view .career-review-card');
+  if (!card) return;
+  const summary = card.querySelector('[data-career-review-summary]');
+  try {
+    const flow = readReviewWorkspace();
+    const tracker = flow.tracker;
+    const message = flow.active ? 'Your paused review is ready to resume.'
+      : tracker.remaining ? 'Next in your plan: ' + flow.next.title
+      : tracker.due ? 'More reviews are available in Schedule.'
+      : tracker.tracked ? 'Nothing due right now.' : 'Complete a roadmap step to start tracking reviews.';
+    if (summary.textContent !== message) summary.textContent = message;
+    card.querySelector('[data-open-career-review]').textContent = flow.active ? 'Resume review' : 'Open Spaced Review';
+    const metrics = card.querySelector('[data-career-review-metrics]');
+    const markup = [['Due now',tracker.due],['Reviewed',tracker.reviewed],['Left in plan',tracker.remaining]]
+      .map(([label,value]) => '<div><strong>' + value + '</strong><span>' + label + '</span></div>').join('');
+    if (metrics.innerHTML !== markup) metrics.innerHTML = markup;
+  } catch {
+    summary.textContent = 'Review progress is temporarily unavailable.';
+  }
+}
+
 function openReview(trigger) {
   const dialog = document.createElement('dialog');
   dialog.id = 'career-review-dialog';
@@ -34,13 +64,12 @@ function openReview(trigger) {
   dialog.innerHTML = '<header class="review-toolbar"><span>Career <span aria-hidden="true">/</span> <strong>Spaced Review</strong></span><button type="button" data-close-review>Close</button></header><div data-review-view></div>';
   const view = dialog.querySelector('[data-review-view]');
   dialog.querySelector('[data-close-review]').onclick = () => dialog.close();
-  dialog.addEventListener('close', () => { dialog.remove(); trigger.focus(); }, {once:true});
-  const scope = careerFlowContextKey('spaced-review');
-  const storage = {
-    getItem:key => localStorage.getItem(scope + ':' + key),
-    setItem:(key,value) => localStorage.setItem(scope + ':' + key,value),
-  };
-  const flow = createReviewWorkspace(toDateKey(), storage, reviewItems(careerState));
+  dialog.addEventListener('close', () => {
+    dialog.remove();
+    updateCareerReviewTracker();
+    (trigger.isConnected ? trigger : document.querySelector('[data-open-career-review]'))?.focus();
+  }, {once:true});
+  let flow = readReviewWorkspace();
   document.body.append(dialog);
   dialog.showModal();
   const titles = { 'not-yet':'Not yet', 'with-effort':'With effort', solid:'Solid', 'revisited-only':'Revisited only' };
@@ -86,9 +115,12 @@ function openReview(trigger) {
         button('career', 'Finish for now') + '</section>';
     } else if (page === 'schedule') {
       const { days, overdue } = flow.schedule;
-      view.innerHTML = '<h1>Review schedule</h1>' + tabs() + '<section><h2>Next seven days</h2><nav aria-label="Select a review day">' +
+      const scale = Math.max(1, ...days.map(entry => entry.items.length));
+      view.innerHTML = '<h1>Review schedule</h1>' + tabs() + '<section><h2>Next seven days</h2><nav class="review-forecast" aria-label="Select a review day">' +
         days.map(({ date, items }) => '<button data-action="day:' + date + '" aria-pressed="' +
-          (date === selectedDay) + '">' + format(date).replace(/, \d{4}$/, '') + ' · ' + items.length + '</button>').join('') +
+          (date === selectedDay) + '"><span>' + format(date).replace(/, \d{4}$/, '') +
+          '</span><strong>' + items.length + '</strong><span class="review-bar" aria-hidden="true"><i style="width:' +
+          (items.length / scale * 100) + '%"></i></span></button>').join('') +
         '</nav><article><h3>' + format(selectedDay) + '</h3>' + itemRows(days.find(entry => entry.date === selectedDay).items) +
         '</article></section><section><h2>Previously due · ' + overdue.length + '</h2>' + itemRows(overdue) +
         '</section><section><h2>After the next seven days</h2>' + itemRows(flow.schedule.later) + '</section>';
@@ -96,7 +128,9 @@ function openReview(trigger) {
       const groups = Map.groupBy(flow.library, item => item.roadmap);
       view.innerHTML = '<h1>Knowledge library</h1>' + tabs() +
         '<section><label>Search completed topics <input id="library-search" type="search"></label></section>' +
-        [...groups].map(([roadmap, items]) => '<section data-library-group><h2>' + escapeText(roadmap) + '</h2>' +
+        [...groups].map(([roadmap, items]) => '<section data-library-group><div class="row"><h2>' + escapeText(roadmap) +
+          '</h2><span class="review-count">' + items.filter(item => item.lastRecallOn || item.lastRevisitedOn).length +
+          ' of ' + items.length + ' reviewed</span></div>' +
           items.map(item => '<details class="entry" data-library-item><summary>' + escapeText(item.title) + ' · ' +
             (titles[item.lastRecallOutcome] ?? 'Unreviewed') + '</summary><p>' + escapeText(item.original) +
             '</p><p class="muted">Due ' + dueLabel(item.nextDueOn) +
@@ -144,9 +178,16 @@ function openReview(trigger) {
       else if (action.startsWith('day:')) { selectedDay = action.slice(4); render(false); view.querySelector('[aria-pressed="true"]').focus(); return; }
       else if (action === 'career') { dialog.close(); return; }
       else page = action;
-    } catch {
-      error = 'Couldn’t save this change. Your place is preserved. Try again.';
+    } catch (failure) {
+      if (failure.message === 'Review activity changed in another tab.') {
+        flow = readReviewWorkspace();
+        page = 'today';
+        error = 'Review activity changed in another tab. Today now shows the latest saved plan.';
+      } else {
+        error = 'Couldn’t save this change. Your place is preserved. Try again.';
+      }
     }
+    updateCareerReviewTracker();
     render();
   });
   view.addEventListener('input', event => {
@@ -167,3 +208,9 @@ document.addEventListener('click', event => {
   const entry = event.target.closest('[data-open-career-review]');
   if (entry) openReview(entry);
 });
+KryosUI.renders.register('career','career.spaced-review-tracker',{order:30,after:updateCareerReviewTracker});
+window.addEventListener('focus', updateCareerReviewTracker);
+window.addEventListener('storage', event => {
+  if (event.key?.endsWith(':career-spaced-review-v1')) updateCareerReviewTracker();
+});
+updateCareerReviewTracker();

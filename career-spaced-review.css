@@ -37,3 +37,20 @@
 @media(prefers-reduced-motion:no-preference){
   #career-review-dialog button{transition:background-color 140ms ease,border-color 140ms ease}
 }
+#career-view .career-review-card{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:16px 22px;background:var(--kryos-surface);border-color:var(--kryos-divider)}
+#career-view .career-review-card h2{margin:0 0 4px}
+#career-view .career-review-card p{margin:0;color:var(--kryos-text-secondary)}
+#career-view .career-review-card>button{grid-column:2;grid-row:1;justify-self:end}
+#career-view [data-career-review-metrics]{grid-column:1/-1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+#career-view [data-career-review-metrics]>div{display:grid;gap:2px;padding:10px 14px;border-radius:var(--kryos-radius-control);background:var(--kryos-canvas)}
+#career-view [data-career-review-metrics] strong{font-size:1.3rem;font-variant-numeric:tabular-nums}
+#career-view [data-career-review-metrics] span{font-size:.875rem;color:var(--kryos-text-secondary)}
+#career-review-dialog .review-forecast{display:grid;grid-template-columns:repeat(auto-fit,minmax(80px,1fr));gap:8px}
+#career-review-dialog .review-forecast button{display:grid;gap:3px;padding:8px;text-align:left;font-size:.875rem}
+#career-review-dialog .review-forecast strong{font-size:1.25rem;font-variant-numeric:tabular-nums}
+#career-review-dialog .review-bar{height:5px;display:block;border-radius:12px;background:var(--line)}
+#career-review-dialog .review-bar i{height:100%;display:block;border-radius:inherit;background:var(--accent)}
+@media(max-width:600px){
+  #career-view .career-review-card{grid-template-columns:1fr}
+  #career-view .career-review-card>button{grid-column:1;grid-row:auto;justify-self:start}
+}
