@@ -1,0 +1,107 @@
+import { apply, preview } from './spaced-review-scheduler.js';
+import { buildPlan, deferReview } from './spaced-review-planner.js';
+
+export function previewDayOffset(day, offset) {
+  const date = new Date(day + 'T00:00:00Z');
+  date.setUTCDate(date.getUTCDate() + offset);
+  return date.toISOString().slice(0, 10);
+}
+
+export function createReviewWorkspace(day, storage, liveItems) {
+  const key = 'career-spaced-review-v1';
+  const items = liveItems;
+  const saved = storage?.getItem(key);
+  let state = saved ? JSON.parse(saved) : {
+    items, plan: buildPlan(items, { day }), activeId: null, receipt: null, undo: null,
+  };
+  state.history ??= [];
+  if (liveItems) {
+    const previous = new Map(state.items.map(item => [item.id, item]));
+    state.items = liveItems.map(item => ({
+      ...item, ...previous.get(item.id), title: item.title, roadmap: item.roadmap, original: item.original, status: item.status,
+    }));
+    const sourceIds = new Set(liveItems.map(item => item.id));
+    for (const item of previous.values()) {
+      if (!sourceIds.has(item.id)) state.items.push({ ...item, status: 'paused' });
+    }
+    const eligible = new Set(state.items.filter(item => item.status === 'active').map(item => item.id));
+    if (state.plan.day !== day || (!state.plan.entries.length && !state.activeId)) {
+      state.plan = buildPlan(state.items, { day });
+      state.undo = null;
+      state.receipt = null;
+    } else {
+      state.plan.entries = state.plan.entries.filter(entry => eligible.has(entry.id));
+    }
+    if (!eligible.has(state.activeId)) state.activeId = null;
+    if (state.undo && !eligible.has(state.undo.item.id)) state.undo = null;
+  }
+  const historyWith = (kind, item, extra = {}) => [
+    ...state.history, { kind, day, itemId: item.id, title: item.title, ...extra },
+  ];
+  function commit(next) {
+    storage?.setItem(key, JSON.stringify(next));
+    state = next;
+  }
+  const pending = () => state.plan.entries.find(entry => entry.status === 'pending');
+  const find = id => state.items.find(item => item.id === id);
+  return {
+    get next() { return find(pending()?.id); },
+    get active() { return find(state.activeId); },
+    get plan() { return state.plan; },
+    get receipt() { return state.receipt; },
+    get canUndo() { return Boolean(state.undo); },
+    get library() {
+      return state.items.filter(item => item.status === 'active').map(item => ({ ...item }));
+    },
+    get history() {
+      return state.history.map(event => ({ ...event })).reverse();
+    },
+    get schedule() {
+      const activeItems = state.items.filter(item => item.status === 'active');
+      const dueOn = date => activeItems.filter(item => item.nextDueOn === date).map(item => ({ ...item }));
+      return {
+        overdue: activeItems.filter(item => item.nextDueOn && item.nextDueOn < day).map(item => ({ ...item })),
+        later: activeItems.filter(item => item.nextDueOn && item.nextDueOn >= previewDayOffset(day, 7)).map(item => ({ ...item })),
+        days: Array.from({ length: 7 }, (_, index) => {
+          const date = previewDayOffset(day, index);
+          return { date, items: dueOn(date) };
+        }),
+      };
+    },
+    start() {
+      const active = this.active ?? this.next;
+      if (active) commit({ ...state, activeId: active.id });
+      return active;
+    },
+    defer(untilOn) {
+      if (!this.active) throw new Error('Start a review before deferring.');
+      const { item, plan } = deferReview(this.active, state.plan, untilOn);
+      commit({ ...state, items: state.items.map(current => current.id === item.id ? item : current),
+        plan, activeId: null, receipt: null, undo: null,
+        history: historyWith('deferred', item, { dueOn: item.nextDueOn, untilOn }) });
+    },
+    estimate(outcome) {
+      return this.active ? preview(this.active, day, outcome).nextDueOn : null;
+    },
+    save(outcome) {
+      const active = this.active;
+      if (!active) throw new Error('Start a review before saving.');
+      const next = apply(active, day, outcome);
+      const plan = { ...state.plan, entries: state.plan.entries.map(entry => entry.id === active.id
+        ? { ...entry, status: outcome === 'revisited-only' ? 'revisited' : 'done' } : entry) };
+      commit({ ...state, items: state.items.map(item => item.id === active.id ? next : item), plan,
+        activeId: null, receipt: { outcome, nextDueOn: next.nextDueOn },
+        undo: { item: active, plan: state.plan },
+        history: historyWith('review', active, { outcome, dueOn: next.nextDueOn }) });
+      return next;
+    },
+    undo() {
+      if (!state.undo || state.activeId) throw new Error('No review can be undone at this point.');
+      const { item, plan } = state.undo;
+      commit({ ...state, items: state.items.map(current => current.id === item.id ? item : current),
+        plan, activeId: item.id, receipt: null, undo: null,
+        history: historyWith('undone', item, { dueOn: item.nextDueOn }) });
+      return item;
+    },
+  };
+}

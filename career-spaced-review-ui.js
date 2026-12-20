@@ -1,0 +1,161 @@
+import { enroll } from './spaced-review-scheduler.js';
+import { createReviewWorkspace, previewDayOffset } from './career-spaced-review-model.js';
+
+function reviewItems(career) {
+  const result = [];
+  for (const roadmap of career.roadmaps) {
+    const leaves = roadmap.modules.flatMap(module => module.topics.flatMap(topic =>
+      (topic.checklist || []).map(check => ({ module, topic, check }))));
+    const counts = new Map();
+    const textKey = check => check.text.trim().toLowerCase();
+    for (const { check } of leaves) counts.set(textKey(check), (counts.get(textKey(check)) || 0) + 1);
+    for (const { module, topic, check } of leaves) {
+      if (!check.done) continue;
+      const positional = roadmap.workflowVersion || roadmap.workflowKind || roadmap.sourceText;
+      if (positional && counts.get(textKey(check)) !== 1) continue;
+      const id = JSON.stringify(positional ? [roadmap.id, textKey(check)] : [roadmap.id, module.id, topic.id, check.id]);
+      const events = career.activityLog.filter(event => !event.voidedAt && event.roadmapId === roadmap.id
+        && event.topicId === topic.id && event.checkId === check.id && event.checkText === check.text);
+      const days = new Set(events.map(event => event.occurredDate || event.date).filter(Boolean));
+      const evidence = check.completedDate || (days.size === 1 ? [...days][0] : null);
+      let schedule;
+      try { schedule = enroll(evidence); } catch { schedule = enroll(); }
+      result.push({ ...schedule, id, status:'active', enrolledOn:schedule.completedOn || toDateKey(),
+        title:topic.title, original:check.text, roadmap:roadmap.title });
+    }
+  }
+  return result;
+}
+
+function openReview(trigger) {
+  const dialog = document.createElement('dialog');
+  dialog.id = 'career-review-dialog';
+  dialog.setAttribute('aria-label','Career Spaced Review');
+  dialog.innerHTML = '<header><strong>KRYOS / Career</strong><button type="button" data-close-review>Close</button></header><div data-review-view></div>';
+  const view = dialog.querySelector('[data-review-view]');
+  dialog.querySelector('[data-close-review]').onclick = () => dialog.close();
+  dialog.addEventListener('close', () => { dialog.remove(); trigger.focus(); }, {once:true});
+  const scope = careerFlowContextKey('spaced-review');
+  const storage = {
+    getItem:key => localStorage.getItem(scope + ':' + key),
+    setItem:(key,value) => localStorage.setItem(scope + ':' + key,value),
+  };
+  const flow = createReviewWorkspace(toDateKey(), storage, reviewItems(careerState));
+  document.body.append(dialog);
+  dialog.showModal();
+  const titles = { 'not-yet':'Not yet', 'with-effort':'With effort', solid:'Solid', 'revisited-only':'Revisited only' };
+  const escapeText = value => String(value ?? '').replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
+  const format = day => new Intl.DateTimeFormat('en-US', {dateStyle:'long', timeZone:'UTC'}).format(new Date(day + 'T00:00:00Z'));
+  let error = '';
+  let page = 'today';
+  let selectedDay = flow.schedule.days[0].date;
+  const button = (action, label, primary = false) => '<button data-action="' + action + '"' + (primary ? ' class="primary"' : '') + '>' + label + '</button>';
+  const tabs = () => '<nav aria-label="Spaced Review">' + ['today', 'schedule', 'library', 'history'].map(tab =>
+    '<button data-action="' + tab + '"' + (tab === page ? ' aria-current="page"' : '') + '>' +
+    tab[0].toUpperCase() + tab.slice(1) + '</button>').join('') + '</nav>';
+  const dueLabel = day => day ? format(day) : 'Unscheduled';
+  const itemRows = items => items.length ? items.map(item =>
+    '<div class="entry"><strong>' + escapeText(item.title) + '</strong><p class="muted">' + escapeText(item.roadmap) +
+    ' · Due ' + dueLabel(item.nextDueOn) + (item.deferredUntilOn ? ' · Deferred until ' + format(item.deferredUntilOn) : '') +
+    '</p></div>').join('') : '<p class="muted">No reviews scheduled.</p>';
+  function render(focus = true) {
+    const active = flow.active;
+    const receipt = flow.receipt;
+    const remaining = flow.plan.entries.filter(entry => entry.status === 'pending').length;
+    if (page === 'today') {
+      const next = active ?? flow.next;
+      view.innerHTML = '<h1>Spaced Review</h1>' + tabs() +
+        (receipt ? '<section role="status"><h2>Review saved</h2><p>' + titles[receipt.outcome] + '</p><p>' +
+          (receipt.outcome === 'revisited-only' ? 'Recall schedule kept.' : 'Next review ' + format(receipt.nextDueOn)) +
+          '</p>' + (flow.canUndo && !active ? button('undo', 'Undo last review') : '') + '</section>' : '') +
+        '<section><h2>Today’s reviews</h2><p>' + remaining + ' remaining in your plan.</p>' +
+        (next ? '<article><small>UP NEXT · ' + escapeText(next.roadmap) + '</small><h3>' + escapeText(next.title) + '</h3>' +
+          button('start', active ? 'Resume review' : 'Start review', true) + '</article>' :
+          '<p>' + (flow.plan.entries.length ? 'Today’s plan complete.' : 'Nothing due today.') + '</p>') +
+        flow.plan.entries.map(entry => '<div class="entry row"><span>' +
+          escapeText(flow.library.find(item => item.id === entry.id).title) + '</span><small>' +
+          ({pending:'Pending',done:'Reviewed',revisited:'Revisited',deferred:'Deferred'})[entry.status] + '</small></div>').join('') +
+        button('career', 'Finish for now') + '</section>';
+    } else if (page === 'schedule') {
+      const { days, overdue } = flow.schedule;
+      view.innerHTML = '<h1>Review schedule</h1>' + tabs() + '<section><h2>Next seven days</h2><nav aria-label="Select a review day">' +
+        days.map(({ date, items }) => '<button data-action="day:' + date + '" aria-pressed="' +
+          (date === selectedDay) + '">' + format(date).replace(/, \d{4}$/, '') + ' · ' + items.length + '</button>').join('') +
+        '</nav><article><h3>' + format(selectedDay) + '</h3>' + itemRows(days.find(entry => entry.date === selectedDay).items) +
+        '</article></section><section><h2>Previously due · ' + overdue.length + '</h2>' + itemRows(overdue) +
+        '</section><section><h2>After the next seven days</h2>' + itemRows(flow.schedule.later) + '</section>';
+    } else if (page === 'library') {
+      const groups = Map.groupBy(flow.library, item => item.roadmap);
+      view.innerHTML = '<h1>Knowledge library</h1>' + tabs() +
+        '<section><label>Search completed topics <input id="library-search" type="search"></label></section>' +
+        [...groups].map(([roadmap, items]) => '<section data-library-group><h2>' + escapeText(roadmap) + '</h2>' +
+          items.map(item => '<details class="entry" data-library-item><summary>' + escapeText(item.title) + ' · ' +
+            (titles[item.lastRecallOutcome] ?? 'Unreviewed') + '</summary><p>' + escapeText(item.original) +
+            '</p><p class="muted">Due ' + dueLabel(item.nextDueOn) +
+            (item.deferredUntilOn ? ' · Deferred until ' + format(item.deferredUntilOn) : '') +
+            '</p></details>').join('') + '</section>').join('') + '<p id="library-empty" role="status" hidden>No matching topics.</p>';
+    } else if (page === 'history') {
+      view.innerHTML = '<h1>Review history</h1>' + tabs() + '<section>' +
+        (flow.history.map(event => '<div class="entry"><strong>' + escapeText(event.title) + ' · ' +
+          ({ review: titles[event.outcome], deferred: 'Deferred', undone: 'Review undone' })[event.kind] +
+          '</strong><p class="muted">' + format(event.day) + ' · ' +
+          (event.untilOn ? 'Deferred until ' + format(event.untilOn) + ' · ' : '') +
+          'Due ' + dueLabel(event.dueOn) + '</p></div>').join('') || '<p>No review activity yet.</p>') + '</section>';
+    } else {
+      view.innerHTML = '<h1>' + escapeText(active.title) + '</h1>' + button('today', 'Back to Today') +
+        '<section><p class="muted">' + escapeText(active.roadmap) + ' · Completed ' + (active.completedOn ? format(active.completedOn) : 'date unavailable') +
+        '</p><article><h2>Your original roadmap item</h2><p>' + escapeText(active.original) +
+        '</p></article><h2>How well did you remember this?</h2>' +
+        Object.entries(titles).map(([value, title]) => '<button class="choice" data-action="' + value +
+          '"><span>' + title + '</span><small>' + (value === 'revisited-only' ? 'Keep recall schedule' : format(flow.estimate(value))) +
+          '</small></button>').join('') + '</section><div class="row">' +
+        button('later', 'Review later · tomorrow') + button('today', 'Pause and exit') +
+        button('career', 'Finish for now') + '</div>';
+    }
+    if (error) {
+      const alert = document.createElement('p');
+      alert.setAttribute('role', 'alert');
+      alert.textContent = error;
+      view.prepend(alert);
+    }
+    if (focus) {
+      const heading = view.querySelector('h1');
+      heading.tabIndex = -1;
+      heading.focus();
+    }
+  }
+  view.addEventListener('click', event => {
+    const action = event.target.closest('button')?.dataset.action;
+    if (!action) return;
+    error = '';
+    try {
+      if (action === 'start') { flow.start(); page = 'review'; }
+      else if (Object.hasOwn(titles, action)) { flow.save(action); page = 'today'; }
+      else if (action === 'later') { flow.defer(previewDayOffset(flow.plan.day, 1)); page = 'today'; }
+      else if (action === 'undo') { flow.undo(); page = 'review'; }
+      else if (action.startsWith('day:')) { selectedDay = action.slice(4); render(false); view.querySelector('[aria-pressed="true"]').focus(); return; }
+      else if (action === 'career') { dialog.close(); return; }
+      else page = action;
+    } catch {
+      error = 'Couldn’t save this change. Your place is preserved. Try again.';
+    }
+    render();
+  });
+  view.addEventListener('input', event => {
+    if (event.target.id !== 'library-search') return;
+    const search = event.target.value.trim().toLowerCase();
+    for (const group of view.querySelectorAll('[data-library-group]')) {
+      const items = [...group.querySelectorAll('[data-library-item]')];
+      for (const item of items) item.hidden = !item.textContent.toLowerCase().includes(search)
+        && !group.querySelector('h2').textContent.toLowerCase().includes(search);
+      group.hidden = items.every(item => item.hidden);
+    }
+    view.querySelector('#library-empty').hidden = Boolean(view.querySelector('[data-library-group]:not([hidden])'));
+  });
+  render();
+}
+
+document.addEventListener('click', event => {
+  const entry = event.target.closest('[data-open-career-review]');
+  if (entry) openReview(entry);
+});
