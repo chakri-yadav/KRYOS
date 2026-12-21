@@ -1,7 +1,7 @@
 import { enroll } from './spaced-review-scheduler.js';
-import { createReviewWorkspace, previewDayOffset } from './career-spaced-review-model.js?v=3';
+import { createReviewWorkspace, previewDayOffset } from './career-spaced-review-model.js?v=5';
 
-function reviewItems(career) {
+export function reviewItems(career, day = toDateKey()) {
   const result = [];
   for (const roadmap of career.roadmaps) {
     const leaves = roadmap.modules.flatMap(module => module.topics.flatMap(topic =>
@@ -20,7 +20,7 @@ function reviewItems(career) {
       const evidence = check.completedDate || (days.size === 1 ? [...days][0] : null);
       let schedule;
       try { schedule = enroll(evidence); } catch { schedule = enroll(); }
-      result.push({ ...schedule, id, status:'active', enrolledOn:schedule.completedOn || toDateKey(),
+      result.push({ ...schedule, id, status:'active', enrolledOn:schedule.completedOn || day,
         title:topic.title, original:check.text, roadmap:roadmap.title });
     }
   }
@@ -60,8 +60,13 @@ async function connectReviewCloud() {
       cache.setItem(reviewKey + ':before-cloud', cached);
     }
     current = remote ?? cached;
-    if (revision === 0 && current) {
-      await write(current);
+    if (revision === 0) {
+      const initial = current ?? readReviewWorkspace(cache).snapshot;
+      try { await write(initial); }
+      catch (failure) {
+        if (!failure.message.includes('KRYOS_REVIEW_CONFLICT')) throw failure;
+        await pull();
+      }
     } else if (current) {
       cache.setItem(reviewKey,current);
     }

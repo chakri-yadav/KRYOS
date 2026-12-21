@@ -50,6 +50,7 @@ export function createReviewWorkspace(day, storage, liveItems) {
   const pending = () => state.plan.entries.find(entry => entry.status === 'pending');
   const find = id => state.items.find(item => item.id === id);
   return {
+    get snapshot() { return JSON.stringify(state); },
     get next() { return find(pending()?.id); },
     get active() { return find(state.activeId); },
     get plan() { return state.plan; },
