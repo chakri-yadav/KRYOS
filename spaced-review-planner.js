@@ -28,6 +28,7 @@ export function buildPlan(items, { day, capacity = 3, savedPlan = null }) {
       id: item.id,
       waitingSince,
       first: !item.lastRecallOn,
+      unscheduled: !item.nextDueOn,
       urgency: item.nextDueOn ? (dayNumber(day) - dayNumber(item.nextDueOn)) / Math.max(item.intervalDays ?? 1, 1) : 0,
     });
   }
@@ -37,7 +38,7 @@ export function buildPlan(items, { day, capacity = 3, savedPlan = null }) {
   const queues = {
     urgent: urgent.filter(item => !item.first),
     waiting: waiting.filter(item => !item.first),
-    first: waiting.filter(item => item.first),
+    first: waiting.filter(item => item.first).sort((a, b) => Number(b.unscheduled) - Number(a.unscheduled) || oldest(a,b)),
   };
   const rotation = ((dayNumber(day) % lanes.length) + lanes.length) % lanes.length;
   const order = capacity === 1 ? [lanes[rotation]] : lanes;

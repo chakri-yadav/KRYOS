@@ -1,5 +1,5 @@
 import { apply, preview } from './spaced-review-scheduler.js';
-import { buildPlan, deferReview } from './spaced-review-planner.js';
+import { buildPlan, deferReview } from './spaced-review-planner.js?v=6';
 
 export function previewDayOffset(day, offset) {
   const date = new Date(day + 'T00:00:00Z');

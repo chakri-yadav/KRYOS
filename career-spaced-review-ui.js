@@ -1,5 +1,5 @@
 import { enroll } from './spaced-review-scheduler.js';
-import { createReviewWorkspace, previewDayOffset } from './career-spaced-review-model.js?v=5';
+import { createReviewWorkspace, previewDayOffset } from './career-spaced-review-model.js?v=6';
 
 export function reviewItems(career, day = toDateKey()) {
   const result = [];
@@ -174,7 +174,10 @@ async function openReview(trigger) {
           '</p></div>' + (flow.canUndo && !active ? button('undo', 'Undo last review') : '') + '</section>' : '') +
         '<section><div class="row"><h2>Today’s reviews</h2><span class="review-count">' + remaining + ' left</span></div>' +
         (flow.plan.entries.length ? '<progress aria-label="Today’s reviews completed" value="' + reviewed + '" max="' + flow.plan.entries.length + '"></progress>' : '') +
-        (next ? '<article class="review-next"><div><small>' + (active ? 'PAUSED' : 'UP NEXT') + ' · ' + escapeText(next.roadmap) + '</small><h3>' + escapeText(next.title) + '</h3></div>' +
+        (next ? '<article class="review-next"><div><small>' + (active ? 'Paused review' : 'Review today') + ' · ' + escapeText(next.roadmap) + '</small><h3>' + escapeText(next.title) + '</h3>' +
+          '<p>' + escapeText(next.original) + '</p><details><summary>Review details</summary><p class="muted">' +
+          (next.nextDueOn ? 'Original due date: ' + format(next.nextDueOn) : 'First review ready · Completion date unknown') +
+          '</p></details></div>' +
           button('start', active ? 'Resume review' : 'Start review', true) + '</article>' :
           '<p class="review-empty">' + (flow.plan.entries.length ? (reviewed === flow.plan.entries.length ? 'Today’s plan is complete.' : 'You’re done for now. Deferred items are in Schedule.') : 'Nothing due today. Completed roadmap items will appear here when they’re ready.') + '</p>') +
         (flow.plan.entries.length ? '<details class="review-plan"><summary>View today’s plan</summary>' + flow.plan.entries.map(entry => '<div class="entry row"><span>' +
