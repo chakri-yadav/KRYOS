@@ -10,6 +10,7 @@ declare
   saved_revision bigint;
   reloaded jsonb;
   one_item jsonb;
+  deferred jsonb;
   fixture jsonb := '{
     "plan":{"day":"2026-12-20","entries":[{"id":"sample","status":"done"},{"id":"next","status":"pending"}]},
     "items":[{"id":"sample","nextDueOn":"2026-12-27"},{"id":"next","nextDueOn":"2026-12-20"}],
@@ -53,6 +54,17 @@ begin
     or reloaded->'history' is distinct from fixture->'history' then
     raise exception 'One-item plan did not preserve dates and history';
   end if;
+  deferred := jsonb_set(jsonb_set(one_item,'{items,1,deferredUntilOn}','"2026-12-21"'),
+    '{history}',(fixture->'history') || '[{"itemId":"next","kind":"deferred","dueOn":"2026-12-20","untilOn":"2026-12-21"}]'::jsonb);
+  deferred := jsonb_set(deferred,'{plan,entries,0,status}','"deferred"');
+  saved_revision := public.kryos_write_career_review(review_profile,saved_revision,deferred);
+  select payload into strict reloaded from public.kryos_career_review_state
+  where profile_id=review_profile and revision=saved_revision;
+  if reloaded is distinct from deferred
+    or reloaded#>>'{items,1,nextDueOn}' is distinct from '2026-12-20'
+    or reloaded#>>'{items,1,deferredUntilOn}' is distinct from '2026-12-21' then
+    raise exception 'Deferred return and original due date did not round-trip separately';
+  end if;
   begin
     perform public.kryos_write_career_review(review_profile, revision_before, '{}'::jsonb);
     raise exception 'Stale review write succeeded';
@@ -81,4 +93,4 @@ end
 $$;
 
 rollback;
-select 'PASS: regular and one-item plans, due dates, history, stale writes, account isolation, and unchanged Career data' as result;
+select 'PASS: review plans, separate deferred returns and due dates, history, stale writes, account isolation, and unchanged Career data' as result;

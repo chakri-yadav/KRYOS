@@ -72,11 +72,14 @@ export function createReviewWorkspace(day, storage, liveItems) {
     get tracker() {
       const active = state.items.filter(item => item.status === 'active');
       const entries = state.plan.entries;
+      const inPlan = new Set(entries.map(entry => entry.id));
+      const ready = active.filter(item => (!item.nextDueOn || item.nextDueOn <= day)
+        && (!item.deferredUntilOn || item.deferredUntilOn <= day)
+        && item.lastRecallOn !== day && item.lastRevisitedOn !== day);
       return {
         tracked: active.length,
-        due: active.filter(item => (!item.nextDueOn || item.nextDueOn <= day)
-          && (!item.deferredUntilOn || item.deferredUntilOn <= day)
-          && item.lastRecallOn !== day && item.lastRevisitedOn !== day).length,
+        due: ready.length,
+        outside: ready.filter(item => !inPlan.has(item.id)).length,
         reviewed: entries.filter(entry => entry.status === 'done' || entry.status === 'revisited').length,
         remaining: entries.filter(entry => entry.status === 'pending').length,
         deferred: entries.filter(entry => entry.status === 'deferred').length,
@@ -93,6 +96,8 @@ export function createReviewWorkspace(day, storage, liveItems) {
       const activeItems = state.items.filter(item => item.status === 'active');
       const dueOn = date => activeItems.filter(item => item.nextDueOn === date).map(item => ({ ...item }));
       return {
+        deferred: activeItems.filter(item => item.deferredUntilOn > day)
+          .sort((a,b) => a.deferredUntilOn.localeCompare(b.deferredUntilOn)).map(item => ({ ...item })),
         overdue: activeItems.filter(item => item.nextDueOn && item.nextDueOn < day).map(item => ({ ...item })),
         later: activeItems.filter(item => item.nextDueOn && item.nextDueOn >= previewDayOffset(day, 7)).map(item => ({ ...item })),
         days: Array.from({ length: 7 }, (_, index) => {
@@ -120,6 +125,7 @@ export function createReviewWorkspace(day, storage, liveItems) {
       const active = this.active;
       if (!active) throw new Error('Start a review before saving.');
       const next = apply(active, day, outcome);
+      delete next.deferredUntilOn;
       const plan = { ...state.plan, entries: state.plan.entries.map(entry => entry.id === active.id
         ? { ...entry, status: outcome === 'revisited-only' ? 'revisited' : 'done' } : entry) };
       commit({ ...state, items: state.items.map(item => item.id === active.id ? next : item), plan,
@@ -133,7 +139,7 @@ export function createReviewWorkspace(day, storage, liveItems) {
       const { item, plan } = state.undo;
       commit({ ...state, items: state.items.map(current => current.id === item.id ? item : current),
         plan, activeId: item.id, receipt: null, undo: null,
-        history: historyWith('undone', item, { dueOn: item.nextDueOn }) });
+        history: historyWith('undone', item, { dueOn: item.nextDueOn, untilOn:item.deferredUntilOn }) });
       return item;
     },
   };

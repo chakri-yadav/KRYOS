@@ -1,5 +1,5 @@
 import { enroll } from './spaced-review-scheduler.js';
-import { createReviewWorkspace, previewDayOffset } from './career-spaced-review-model.js?v=7';
+import { createReviewWorkspace, previewDayOffset } from './career-spaced-review-model.js?v=9';
 
 export function reviewItems(career, day = toDateKey()) {
   const result = [];
@@ -98,7 +98,7 @@ function updateCareerReviewTracker() {
     if (summary.textContent !== message) summary.textContent = message;
     card.querySelector('[data-open-career-review]').textContent = flow.active ? 'Resume review' : 'Open Spaced Review';
     const metrics = card.querySelector('[data-career-review-metrics]');
-    const markup = [['Due now',tracker.due],['Reviewed',tracker.reviewed],['Left in plan',tracker.remaining]]
+    const markup = [['Due now',tracker.due],['Reviewed',tracker.reviewed],['Left in plan',tracker.remaining],['Ready outside plan',tracker.outside]]
       .map(([label,value]) => '<div><strong>' + value + '</strong><span>' + label + '</span></div>').join('');
     if (metrics.innerHTML !== markup) metrics.innerHTML = markup;
   } catch {
@@ -158,13 +158,17 @@ async function openReview(trigger) {
     '<button data-action="' + tab + '"' + (tab === page ? ' aria-current="page"' : '') + '>' +
     tab[0].toUpperCase() + tab.slice(1) + '</button>').join('') + '</nav>';
   const dueLabel = day => day ? format(day) : 'Unscheduled';
+  const dateDetails = (dueOn, returnOn, label = 'Original due date') =>
+    '<p class="muted">' + label + ' · ' + dueLabel(dueOn) + '</p>' +
+    (returnOn ? '<p class="muted">Deferred return · ' + format(returnOn) + '</p>' : '');
   const itemRows = items => items.length ? items.map(item =>
     '<div class="entry"><strong>' + escapeText(item.title) + '</strong><p class="muted">' + escapeText(item.roadmap) +
-    ' · Due ' + dueLabel(item.nextDueOn) + (item.deferredUntilOn ? ' · Deferred until ' + format(item.deferredUntilOn) : '') +
-    '</p></div>').join('') : '<p class="muted">No reviews scheduled.</p>';
+    '</p>' + dateDetails(item.nextDueOn,item.deferredUntilOn) + '</div>').join('') : '<p class="muted">No reviews scheduled.</p>';
   function render(focus = true) {
     const active = flow.active;
     const receipt = flow.receipt;
+    const tracker = flow.tracker;
+    const library = new Map(flow.library.map(item => [item.id,item]));
     const remaining = flow.plan.entries.filter(entry => entry.status === 'pending').length;
     const reviewed = flow.plan.entries.filter(entry => entry.status === 'done' || entry.status === 'revisited').length;
     if (page === 'today') {
@@ -174,22 +178,25 @@ async function openReview(trigger) {
           (receipt.outcome === 'revisited-only' ? 'Recall schedule kept.' : 'Next review ' + format(receipt.nextDueOn)) +
           '</p></div>' + (flow.canUndo && !active ? button('undo', 'Undo last review') : '') + '</section>' : '') +
         '<section><div class="row"><h2>Today’s reviews</h2><span class="review-count">' + remaining + ' left</span></div>' +
+        '<p class="muted">' + tracker.outside + ' ready outside today’s plan.' + '</p>' +
         (flow.returning && next ? '<p class="muted">Some reviews have been waiting. Start with what fits today.</p>' : '') +
         (next && flow.plan.capacity > 1 && !reviewed ? button('choose-one', 'Just one today') : '') +
         (flow.plan.entries.length ? '<p class="muted">' + reviewed + ' of ' + flow.plan.entries.length +
           ' reviewed</p><progress aria-label="Today’s reviews completed" value="' + reviewed + '" max="' + flow.plan.entries.length + '"></progress>' : '') +
         (next ? '<article class="review-next"><div><small>' + (active ? 'Paused review' : 'Review today') + ' · ' + escapeText(next.roadmap) + '</small><h3>' + escapeText(next.title) + '</h3>' +
-          '<details><summary>Review details</summary><p class="muted">' +
-          (next.nextDueOn ? 'Original due date: ' + format(next.nextDueOn) : 'First review ready · Completion date unknown') +
-          '</p></details></div>' +
+          '<details><summary>Review details</summary>' + dateDetails(next.nextDueOn,next.deferredUntilOn) +
+          (!next.completedOn ? '<p class="muted">Completion date unknown</p>' : '') + '</details></div>' +
           button('start', active ? 'Resume review' : 'Start review', true) + '</article>' :
           '<p class="review-empty">' + (flow.plan.entries.length ? (reviewed === flow.plan.entries.length ? 'Today’s plan is complete.' : 'You’re done for now. Deferred items are in Schedule.') : 'Nothing due today. Completed roadmap items will appear here when they’re ready.') + '</p>') +
-        (flow.plan.entries.length ? '<details class="review-plan"><summary>View today’s plan</summary>' + flow.plan.entries.map(entry => '<div class="entry row"><span>' +
-          escapeText(flow.library.find(item => item.id === entry.id).title) + '</span><small>' +
-          ({pending:'Pending',done:'Reviewed',revisited:'Revisited',deferred:'Deferred'})[entry.status] + '</small></div>').join('') + '</details>' : '') +
+        (flow.plan.entries.length ? '<details class="review-plan"><summary>View today’s plan</summary>' + flow.plan.entries.map(entry => {
+          const item = library.get(entry.id);
+          return '<div class="entry"><div class="row"><strong>' + escapeText(item.title) + '</strong><small>' +
+            ({pending:'Pending',done:'Reviewed',revisited:'Revisited',deferred:'Deferred'})[entry.status] +
+            '</small></div>' + dateDetails(item.nextDueOn,item.deferredUntilOn,entry.status === 'done' ? 'Next due date' : 'Original due date') + '</div>';
+        }).join('') + '</details>' : '') +
         button('career', 'Finish for now') + '</section>';
     } else if (page === 'schedule') {
-      const { days, overdue } = flow.schedule;
+      const { days, overdue, deferred } = flow.schedule;
       const scale = Math.max(1, ...days.map(entry => entry.items.length));
       view.innerHTML = '<h1>Review schedule</h1>' + tabs() + '<section><h2>Next seven days</h2><nav class="review-forecast" aria-label="Select a review day">' +
         days.map(({ date, items }) => '<button data-action="day:' + date + '" aria-pressed="' +
@@ -198,7 +205,8 @@ async function openReview(trigger) {
           (items.length / scale * 100) + '%"></i></span></button>').join('') +
         '</nav><article><h3>' + format(selectedDay) + '</h3>' + itemRows(days.find(entry => entry.date === selectedDay).items) +
         '</article></section><section><h2>Previously due · ' + overdue.length + '</h2>' + itemRows(overdue) +
-        '</section><section><h2>After the next seven days</h2>' + itemRows(flow.schedule.later) + '</section>';
+        '</section><section><h2>After the next seven days</h2>' + itemRows(flow.schedule.later) + '</section>' +
+        (deferred.length ? '<section><h2>Deferred returns</h2>' + itemRows(deferred) + '</section>' : '');
     } else if (page === 'library') {
       const groups = Map.groupBy(flow.library, item => item.roadmap);
       view.innerHTML = '<h1>Knowledge library</h1>' + tabs() +
@@ -208,20 +216,19 @@ async function openReview(trigger) {
           ' of ' + items.length + ' reviewed</span></div>' +
           items.map(item => '<details class="entry" data-library-item><summary>' + escapeText(item.title) + ' · ' +
             (titles[item.lastRecallOutcome] ?? 'Unreviewed') + '</summary><p>' + escapeText(item.original) +
-            '</p><p class="muted">Due ' + dueLabel(item.nextDueOn) +
-            (item.deferredUntilOn ? ' · Deferred until ' + format(item.deferredUntilOn) : '') +
-            '</p></details>').join('') + '</section>').join('') + '<p id="library-empty" role="status" hidden>No matching topics.</p>';
+            '</p>' + dateDetails(item.nextDueOn,item.deferredUntilOn) + '</details>').join('') + '</section>').join('') + '<p id="library-empty" role="status" hidden>No matching topics.</p>';
     } else if (page === 'history') {
       view.innerHTML = '<h1>Review history</h1>' + tabs() + '<section>' +
         (flow.history.map(event => '<div class="entry"><strong>' + escapeText(event.title) + ' · ' +
           ({ review: titles[event.outcome], deferred: 'Deferred', undone: 'Review undone' })[event.kind] +
-          '</strong><p class="muted">' + format(event.day) + ' · ' +
-          (event.untilOn ? 'Deferred until ' + format(event.untilOn) + ' · ' : '') +
-          'Due ' + dueLabel(event.dueOn) + '</p></div>').join('') || '<p>No review activity yet.</p>') + '</section>';
+          '</strong><p class="muted">' + format(event.day) + '</p>' +
+          dateDetails(event.dueOn,event.untilOn,event.kind === 'review' && event.outcome !== 'revisited-only' ? 'Next due date' : 'Original due date') +
+          '</div>').join('') || '<p>No review activity yet.</p>') + '</section>';
     } else {
       view.innerHTML = '<h1>' + escapeText(active.title) + '</h1>' +
         '<section><p class="muted">' + escapeText(active.roadmap) + ' · Completed ' + (active.completedOn ? format(active.completedOn) : 'date unavailable') +
-        '</p>' + (revealed ? '<article><h2>Your original roadmap item</h2><p>' + escapeText(active.original) +
+        '</p><details><summary>Review dates</summary>' + dateDetails(active.nextDueOn,active.deferredUntilOn) +
+        '</details>' + (revealed ? '<article><h2>Your original roadmap item</h2><p>' + escapeText(active.original) +
         '</p></article><h2>How well did you remember this?</h2>' +
         Object.entries(titles).map(([value, title]) => '<button class="choice" data-action="' + value +
           '"><span><strong>' + title + '</strong><small class="choice-description">' + descriptions[value] + '</small></span><small>' + (value === 'revisited-only' ? 'Keep recall schedule' : format(flow.estimate(value))) +
