@@ -27,6 +27,7 @@ export function buildPlan(items, { day, capacity = 3, savedPlan = null }) {
     eligible.set(item.id, {
       id: item.id,
       waitingSince,
+      dueToday: item.nextDueOn === day,
       first: !item.lastRecallOn,
       unscheduled: !item.nextDueOn,
       urgency: item.nextDueOn ? (dayNumber(day) - dayNumber(item.nextDueOn)) / Math.max(item.intervalDays ?? 1, 1) : 0,
@@ -41,7 +42,8 @@ export function buildPlan(items, { day, capacity = 3, savedPlan = null }) {
     first: waiting.filter(item => item.first).sort((a, b) => Number(b.unscheduled) - Number(a.unscheduled) || oldest(a,b)),
   };
   const rotation = ((dayNumber(day) % lanes.length) + lanes.length) % lanes.length;
-  const order = capacity === 1 ? [lanes[rotation]] : lanes;
+  const returning = waiting.some(item => dayNumber(day) - dayNumber(item.waitingSince) >= 14);
+  const order = capacity === 1 ? [lanes[rotation]] : returning ? ['urgent','first','waiting'] : lanes;
   const selected = new Set();
   const entries = [];
   function pick(queue, reason) {
@@ -50,7 +52,11 @@ export function buildPlan(items, { day, capacity = 3, savedPlan = null }) {
     selected.add(item.id);
     entries.push({ id: item.id, reason, status: 'pending' });
   }
-  for (const lane of order) pick(queues[lane], lane);
+  if (returning && capacity >= 3) pick(waiting.filter(item => item.dueToday), 'due-today');
+  for (const lane of order) {
+    if (entries.length >= capacity) break;
+    pick(queues[lane], lane);
+  }
   while (entries.length < Math.min(capacity, eligible.size)) pick(urgent, 'available');
   return { version: 1, day, capacity, entries };
 }

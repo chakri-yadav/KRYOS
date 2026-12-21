@@ -1,5 +1,5 @@
 import { enroll } from './spaced-review-scheduler.js';
-import { createReviewWorkspace, previewDayOffset } from './career-spaced-review-model.js?v=6';
+import { createReviewWorkspace, previewDayOffset } from './career-spaced-review-model.js?v=7';
 
 export function reviewItems(career, day = toDateKey()) {
   const result = [];
@@ -173,6 +173,8 @@ async function openReview(trigger) {
           (receipt.outcome === 'revisited-only' ? 'Recall schedule kept.' : 'Next review ' + format(receipt.nextDueOn)) +
           '</p></div>' + (flow.canUndo && !active ? button('undo', 'Undo last review') : '') + '</section>' : '') +
         '<section><div class="row"><h2>Today’s reviews</h2><span class="review-count">' + remaining + ' left</span></div>' +
+        (flow.returning && next ? '<p class="muted">Some reviews have been waiting. Start with what fits today.</p>' : '') +
+        (next && flow.plan.capacity > 1 && !reviewed ? button('choose-one', 'Just one today') : '') +
         (flow.plan.entries.length ? '<progress aria-label="Today’s reviews completed" value="' + reviewed + '" max="' + flow.plan.entries.length + '"></progress>' : '') +
         (next ? '<article class="review-next"><div><small>' + (active ? 'Paused review' : 'Review today') + ' · ' + escapeText(next.roadmap) + '</small><h3>' + escapeText(next.title) + '</h3>' +
           '<p>' + escapeText(next.original) + '</p><details><summary>Review details</summary><p class="muted">' +
@@ -242,10 +244,11 @@ async function openReview(trigger) {
     const action = event.target.closest('button')?.dataset.action;
     if (!action || saving) return;
     error = '';
-    const nextActionWrites = action === 'start' || action === 'later' || action === 'undo' || Object.hasOwn(titles,action);
+    const nextActionWrites = ['start','later','undo','choose-one'].includes(action) || Object.hasOwn(titles,action);
     const previousPage = page;
     try {
       if (action === 'start') { flow.start(); page = 'review'; }
+      else if (action === 'choose-one') { flow.chooseOne(); }
       else if (Object.hasOwn(titles, action)) { flow.save(action); page = 'today'; }
       else if (action === 'later') { flow.defer(previewDayOffset(flow.plan.day, 1)); page = 'today'; }
       else if (action === 'undo') { flow.undo(); page = 'review'; }

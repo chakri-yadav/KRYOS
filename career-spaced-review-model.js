@@ -1,5 +1,5 @@
 import { apply, preview } from './spaced-review-scheduler.js';
-import { buildPlan, deferReview } from './spaced-review-planner.js?v=6';
+import { buildPlan, deferReview } from './spaced-review-planner.js?v=7';
 
 export function previewDayOffset(day, offset) {
   const date = new Date(day + 'T00:00:00Z');
@@ -56,6 +56,19 @@ export function createReviewWorkspace(day, storage, liveItems) {
     get plan() { return state.plan; },
     get receipt() { return state.receipt; },
     get canUndo() { return Boolean(state.undo); },
+    get returning() {
+      return state.items.some(item => item.status === 'active' && item.nextDueOn
+        && item.nextDueOn <= previewDayOffset(day, -14)
+        && (!item.deferredUntilOn || item.deferredUntilOn <= day));
+    },
+    chooseOne() {
+      const entries = state.plan.entries;
+      if (state.plan.capacity === 1 || entries.some(entry => entry.status === 'done' || entry.status === 'revisited')) return;
+      const keep = state.activeId || pending()?.id;
+      if (!keep) return;
+      const plan = { ...state.plan, capacity:1, entries:entries.filter(entry => entry.id === keep) };
+      commit({ ...state, plan, undo:null });
+    },
     get tracker() {
       const active = state.items.filter(item => item.status === 'active');
       const entries = state.plan.entries;

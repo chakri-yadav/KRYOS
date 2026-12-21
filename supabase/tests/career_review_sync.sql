@@ -9,6 +9,7 @@ declare
   revision_before bigint;
   saved_revision bigint;
   reloaded jsonb;
+  one_item jsonb;
   fixture jsonb := '{
     "plan":{"day":"2026-12-20","entries":[{"id":"sample","status":"done"},{"id":"next","status":"pending"}]},
     "items":[{"id":"sample","nextDueOn":"2026-12-27"},{"id":"next","nextDueOn":"2026-12-20"}],
@@ -42,6 +43,16 @@ begin
     or reloaded->'history' is distinct from fixture->'history' then
     raise exception 'Plan, due dates, or history changed after reload';
   end if;
+  one_item := jsonb_set(fixture,'{plan}',jsonb_build_object(
+    'day','2026-12-20','capacity',1,'entries',jsonb_build_array(fixture->'plan'->'entries'->1)));
+  saved_revision := public.kryos_write_career_review(review_profile,saved_revision,one_item);
+  select payload into strict reloaded from public.kryos_career_review_state
+  where profile_id=review_profile and revision=saved_revision;
+  if reloaded->'plan' is distinct from one_item->'plan'
+    or reloaded->'items' is distinct from fixture->'items'
+    or reloaded->'history' is distinct from fixture->'history' then
+    raise exception 'One-item plan did not preserve dates and history';
+  end if;
   begin
     perform public.kryos_write_career_review(review_profile, revision_before, '{}'::jsonb);
     raise exception 'Stale review write succeeded';
@@ -70,4 +81,4 @@ end
 $$;
 
 rollback;
-select 'PASS: plan, due dates, history, stale writes, account isolation, and unchanged Career data' as result;
+select 'PASS: regular and one-item plans, due dates, history, stale writes, account isolation, and unchanged Career data' as result;
