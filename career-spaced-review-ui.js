@@ -151,6 +151,7 @@ async function openReview(trigger) {
   const format = day => new Intl.DateTimeFormat('en-US', {dateStyle:'long', timeZone:'UTC'}).format(new Date(day + 'T00:00:00Z'));
   let error = '';
   let page = 'today';
+  let revealed = false;
   let selectedDay = flow.schedule.days[0].date;
   const button = (action, label, primary = false) => '<button data-action="' + action + '"' + (primary ? ' class="primary"' : '') + '>' + label + '</button>';
   const tabs = () => '<nav aria-label="Spaced Review">' + ['today', 'schedule', 'library', 'history'].map(tab =>
@@ -175,9 +176,10 @@ async function openReview(trigger) {
         '<section><div class="row"><h2>Today’s reviews</h2><span class="review-count">' + remaining + ' left</span></div>' +
         (flow.returning && next ? '<p class="muted">Some reviews have been waiting. Start with what fits today.</p>' : '') +
         (next && flow.plan.capacity > 1 && !reviewed ? button('choose-one', 'Just one today') : '') +
-        (flow.plan.entries.length ? '<progress aria-label="Today’s reviews completed" value="' + reviewed + '" max="' + flow.plan.entries.length + '"></progress>' : '') +
+        (flow.plan.entries.length ? '<p class="muted">' + reviewed + ' of ' + flow.plan.entries.length +
+          ' reviewed</p><progress aria-label="Today’s reviews completed" value="' + reviewed + '" max="' + flow.plan.entries.length + '"></progress>' : '') +
         (next ? '<article class="review-next"><div><small>' + (active ? 'Paused review' : 'Review today') + ' · ' + escapeText(next.roadmap) + '</small><h3>' + escapeText(next.title) + '</h3>' +
-          '<p>' + escapeText(next.original) + '</p><details><summary>Review details</summary><p class="muted">' +
+          '<details><summary>Review details</summary><p class="muted">' +
           (next.nextDueOn ? 'Original due date: ' + format(next.nextDueOn) : 'First review ready · Completion date unknown') +
           '</p></details></div>' +
           button('start', active ? 'Resume review' : 'Start review', true) + '</article>' :
@@ -219,11 +221,13 @@ async function openReview(trigger) {
     } else {
       view.innerHTML = '<h1>' + escapeText(active.title) + '</h1>' +
         '<section><p class="muted">' + escapeText(active.roadmap) + ' · Completed ' + (active.completedOn ? format(active.completedOn) : 'date unavailable') +
-        '</p><article><h2>Your original roadmap item</h2><p>' + escapeText(active.original) +
+        '</p>' + (revealed ? '<article><h2>Your original roadmap item</h2><p>' + escapeText(active.original) +
         '</p></article><h2>How well did you remember this?</h2>' +
         Object.entries(titles).map(([value, title]) => '<button class="choice" data-action="' + value +
           '"><span><strong>' + title + '</strong><small class="choice-description">' + descriptions[value] + '</small></span><small>' + (value === 'revisited-only' ? 'Keep recall schedule' : format(flow.estimate(value))) +
-        '</small></button>').join('') + '</section><div class="row review-actions">' +
+        '</small></button>').join('') :
+        '<article><h2>Try to recall</h2><p>Take a moment to explain the topic in your own words. Reveal the original when you’re ready.</p>' +
+        button('reveal', 'Reveal original item', true) + '</article>') + '</section><div class="row review-actions">' +
         button('later', 'Review later · tomorrow') + button('today', 'Pause and exit') +
         button('career', 'Finish for now') + '</div>';
     }
@@ -247,11 +251,19 @@ async function openReview(trigger) {
     const nextActionWrites = ['start','later','undo','choose-one'].includes(action) || Object.hasOwn(titles,action);
     const previousPage = page;
     try {
-      if (action === 'start') { flow.start(); page = 'review'; }
+      if (action === 'start') { flow.start(); revealed = false; page = 'review'; }
+      else if (action === 'reveal') {
+        revealed = true;
+        render(false);
+        const source = view.querySelector('article h2');
+        source.tabIndex = -1;
+        source.focus();
+        return;
+      }
       else if (action === 'choose-one') { flow.chooseOne(); }
       else if (Object.hasOwn(titles, action)) { flow.save(action); page = 'today'; }
       else if (action === 'later') { flow.defer(previewDayOffset(flow.plan.day, 1)); page = 'today'; }
-      else if (action === 'undo') { flow.undo(); page = 'review'; }
+      else if (action === 'undo') { flow.undo(); revealed = false; page = 'review'; }
       else if (action.startsWith('day:')) { selectedDay = action.slice(4); render(false); view.querySelector('[aria-pressed="true"]').focus(); return; }
       else if (action === 'career') { dialog.close(); return; }
       else page = action;
